@@ -6,12 +6,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { bareShare, createSight } = require('./sight.cjs');
 
 const ZOOM = 1.4;                 // the snow and the pet at desktop size
 const EDGE = 40;                  // the strip reaches past the screen, or the snow thins out at its edges
 const UNDER = 6;                  // along the very bottom of a screen, how far up the snow's top line is
 const NEAR = 150;                 // px above the snow from where the pointer is watched closely
-const RATES = Object.freeze({ near: 16, far: 125 });
+const RATES = Object.freeze({ near: 16, far: 125, still: 250 });
 const RETRY = Object.freeze([60_000, 5 * 60_000, 15 * 60_000]);
 const CHECK_MS = 10 * 60_000;
 const ZOOM_PANE = 'x-apple.systempreferences:com.apple.Desktop-Settings.extension';
@@ -60,10 +61,10 @@ function layout({ platform, displays, primary, dock = null }) {
   if (mac && dock && !dock.failed && gapOf(display) > 10 && dock.orientation === 'bottom' && !dock.autohide && !dock.magnification) {
     const gap = gapOf(display), at = dockWidth(dock, width, gap);
     const x = at.x === null ? Math.round((width - at.width) / 2) : at.x - window.x;
-    return { window, onDock: true, box: { x, width: at.width, top: line, radius: Math.max(8, Math.min(20, Math.round(gap * 0.28))), walls: false, fill: false, petRight: 8 } };
+    return { window, area: display.workArea, onDock: true, box: { x, width: at.width, top: line, radius: Math.max(8, Math.min(20, Math.round(gap * 0.28))), walls: false, fill: false, petRight: 8 } };
   }
   const low = mac || line >= window.height - 1;
-  return { window, onDock: false, box: { x: -EDGE, width: width + 2 * EDGE, top: low ? window.height - UNDER : line, radius: 0, walls: true, fill: low, petRight: EDGE + 90 } };
+  return { window, area: display.workArea, onDock: false, box: { x: -EDGE, width: width + 2 * EDGE, top: low ? window.height - UNDER : line, radius: 0, walls: true, fill: low, petRight: EDGE + 90 } };
 }
 
 /** The same place in the page's own measure. */
@@ -95,12 +96,27 @@ public static class PalsSnow {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint f);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int a, out int v, int n);
   [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
-  public static bool Covered(IntPtr me) {
+  [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int Frame(IntPtr w, int a, out RECT r, int n);
+  // The share of the area, in hundredths, under none of the windows: the same grid of points as bareShare in sight.cjs.
+  public static int Bare(RECT area, RECT[] windows) {
+    int bare = 0;
+    for (int row = 0; row < 18; row++) for (int col = 0; col < 32; col++) {
+      double x = area.L + (col + 0.5) * (area.R - area.L) / 32, y = area.T + (row + 0.5) * (area.B - area.T) / 18;
+      bool hidden = false;
+      foreach (RECT r in windows) if (x >= r.L && x < r.R && y >= r.T && y < r.B) { hidden = true; break; }
+      if (!hidden) bare++;
+    }
+    return (int)Math.Round(bare * 100.0 / 576);
+  }
+  // True when nothing of the snow could be seen; "bare" is how much of the desktop can.
+  public static bool Look(IntPtr me, out int bare) {
+    bare = 100;
     int state = 0; SHQueryUserNotificationState(out state);
-    if (state == 2 || state == 3 || state == 4) return true;
+    if (state == 2 || state == 3 || state == 4) { bare = 0; return true; }
     IntPtr screen = MonitorFromWindow(me, 2);
     INFO info = new INFO(); info.Size = Marshal.SizeOf(typeof(INFO)); GetMonitorInfo(screen, ref info);
     bool covered = false;
+    System.Collections.Generic.List<RECT> shown = new System.Collections.Generic.List<RECT>();
     EnumWindows(delegate (IntPtr w, IntPtr p) {
       if (w == me || !IsWindowVisible(w) || IsIconic(w) || MonitorFromWindow(w, 2) != screen) return true;
       int cloaked = 0; DwmGetWindowAttribute(w, 14, out cloaked, 4);
@@ -110,8 +126,11 @@ public static class PalsSnow {
       if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return true;
       RECT r; GetWindowRect(w, out r);
       if (r.L <= info.Work.L && r.T <= info.Work.T && r.R >= info.Work.R && r.B >= info.Work.B) { covered = true; return false; }
+      RECT seen; if (Frame(w, 9, out seen, 16) == 0) r = seen; // without the shadow round it
+      shown.Add(r);
       return true;
     }, IntPtr.Zero);
+    bare = covered ? 0 : Bare(info.Work, shown.ToArray());
     return covered;
   }
 }
@@ -121,7 +140,7 @@ $me = [IntPtr]${String(hwnd).replace(/\D/g, '')}
 function ToBack { [void][PalsSnow]::SetWindowPos($me, [IntPtr]1, 0, 0, 0, 0, 0x13) }
 ToBack
 [Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
-$front = [IntPtr]::Zero; $was = 'clear'
+$front = [IntPtr]::Zero; $was = 'clear'; $said = -100
 # Not [Console]::In: its ReadLineAsync blocks, and the loop would never get round.
 $rd = New-Object IO.StreamReader([Console]::OpenStandardInput())
 $in = $rd.ReadLineAsync()
@@ -129,8 +148,10 @@ while (-not ($in.IsCompleted -and $null -eq $in.Result)) {
   if ($in.IsCompleted) { $in = $rd.ReadLineAsync(); ToBack; [Console]::Out.WriteLine('back'); [Console]::Out.Flush() }
   $now = [PalsSnow]::GetForegroundWindow()
   if ($now -ne $front) { $front = $now; ToBack }
-  $say = if ([PalsSnow]::Covered($me)) { 'covered' } else { 'clear' }
+  $bare = 100
+  $say = if ([PalsSnow]::Look($me, [ref]$bare)) { 'covered' } else { 'clear' }
   if ($say -ne $was) { $was = $say; [Console]::Out.WriteLine($say); [Console]::Out.Flush() }
+  if ([Math]::Abs($bare - $said) -ge 5 -or ($bare -ge 50) -ne ($said -ge 50) -or ($bare -ge 40) -ne ($said -ge 40)) { $said = $bare; [Console]::Out.WriteLine("bare $bare"); [Console]::Out.Flush() }
   [void]$in.Wait(1000) # a line from the app is answered at once
 }
 `;
@@ -164,6 +185,8 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
   let win = null, helper = null, running = false, listening = false, shown = false, over = false, covered = false, busy = false;
   let resting = false, atBack = false, dock = null, place = null, axTrusted = false, petShown = null, lastAt = '', ticks = 0;
   let poll = null, retry = null, check = null, fails = 0;
+  let petAt = null, seats = [], idleAsked = 0;
+  const sight = createSight({ changed: (state) => moveOrNot(state), now: () => now().getTime() });
   // The Christmas look is switched off in the page: the window waits, unseen, to hear that it is on again. The tick is kept.
   let lookOff = false;
 
@@ -192,12 +215,15 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     let script;
     try { script = fs.readFileSync(path.join(__dirname, 'mac-dock.js'), 'utf8'); } catch (e) { log('snow: no Dock helper', e.message); return; }
     axTrusted = trust();
-    const mine = helper = spawnImpl('osascript', ['-l', 'JavaScript', '-e', script, axTrusted ? 'exact' : 'count', every], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const mine = helper = spawnImpl('osascript', ['-l', 'JavaScript', '-e', script, axTrusted ? 'exact' : 'count', every, String(process.pid)], { stdio: ['ignore', 'pipe', 'pipe'] });
     const why = errorsOf(mine);
     lines(mine.stdout, (line) => {
       if (helper !== mine) return;
-      try { dock = JSON.parse(line); } catch { return; }
-      measure();
+      let said;
+      try { said = JSON.parse(line); } catch { return; }
+      if (said.windows) { seats = said.windows.map(([x, y, width, height]) => ({ x, y, width, height })); weighWindows(); return; }
+      dock = said;
+      measure(); weighWindows();
     });
     // Without it the snow lies along the bottom; it is tried again with the ten-minute check.
     const lost = (how) => { if (helper !== mine) return; helper = null; log(`snow: the Dock helper stopped (${how?.message || how}) ${why()}`); dock = null; measure(); };
@@ -213,7 +239,8 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     mine.stdin?.on?.('error', () => {});
     lines(mine.stdout, (line) => {
       if (helper !== mine) return;
-      if (line === 'ready') { shown = true; show(); } else if (line === 'back') { atBack = true; show(); } else if (line === 'covered' || line === 'clear') { covered = line === 'covered'; show(); }
+      if (line.startsWith('bare ')) { sight.bare(Number(line.slice(5)) / 100); return; }
+      if (line === 'ready') { shown = true; show(); } else if (line === 'back') { atBack = true; show(); } else if (line === 'covered' || line === 'clear') { covered = line === 'covered'; sight.away(covered); show(); }
     });
     const lost = (how) => {
       if (helper !== mine) return;
@@ -235,7 +262,7 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     const win32 = platform === 'win32';
     if (!up) {
       catching(false); tell('drop'); clearTimeout(poll); poll = null;
-      if (win32) { atBack = false; win.setOpacity(0); tell('rest', true); } else if (win.isVisible()) win.hide();
+      if (win32) { atBack = false; win.setOpacity(0); } else if (win.isVisible()) win.hide();
       return;
     }
     if (!win.isVisible()) {
@@ -246,7 +273,7 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     if (win32) {
       // Sent to the back again first; the helper says when it is there, and only then is it seen.
       if (!atBack) { helper?.stdin?.write('back\n'); return; }
-      win.setOpacity(1); tell('rest', false);
+      win.setOpacity(1);
     }
     if (!poll) look();
   }
@@ -261,13 +288,37 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     if (!alive() || !win.isVisible() || busy || covered) return;
     const c = screen.getCursorScreenPoint(), w = place.window;
     const inside = c.x >= w.x && c.x < w.x + w.width && c.y >= w.y && c.y < w.y + w.height;
-    const near = over || (inside && c.y >= w.y + place.box.top - NEAR);
-    const at = inside ? { x: (c.x - w.x) / ZOOM, y: (c.y - w.y) / ZOOM } : null;
-    const key = at ? `${c.x},${c.y}` : '';
-    if (key !== lastAt) { lastAt = key; tell('at', at); }
-    ticks += near ? RATES.near : RATES.far;
+    const still = sight.state !== 'moving';
+    let wait;
+    if (still) {
+      // The page is asleep and hears nothing. Only the pet takes the mouse, so that a right-click still opens the menu.
+      const x = (c.x - w.x) / ZOOM, y = (c.y - w.y) / ZOOM;
+      catching(Boolean(petAt && x >= petAt.x && x < petAt.x + petAt.width && y >= petAt.y && y < petAt.y + petAt.height));
+      wait = RATES.still;
+    } else {
+      const near = over || (inside && c.y >= w.y + place.box.top - NEAR);
+      // Said only near the snow; leaving it is said once.
+      const at = near && inside ? { x: (c.x - w.x) / ZOOM, y: (c.y - w.y) / ZOOM } : null;
+      const key = at ? `${c.x},${c.y}` : '';
+      if (key !== lastAt) { lastAt = key; tell('at', at); }
+      wait = near ? RATES.near : RATES.far;
+    }
+    ticks += wait;
+    if (Date.now() - idleAsked >= 1000 || still) { idleAsked = Date.now(); sight.idle(electron.powerMonitor.getSystemIdleTime?.() ?? 0); }
     if (ticks >= 1000) { ticks = 0; pet(); if (mac && trust() !== axTrusted) watchDock(); }
-    poll = setTimeout(look, near ? RATES.near : RATES.far);
+    if (!poll) poll = setTimeout(look, wait);
+  }
+  /** How much of the snow's screen is bare, from the windows the Mac helper listed. */
+  function weighWindows() {
+    if (mac && place?.area) sight.bare(bareShare(place.area, seats));
+  }
+  /** The page moves or holds still; a change of state is heard at once by the pointer watch too. */
+  function moveOrNot(state) {
+    const still = state !== 'moving';
+    catching(false);
+    lastAt = '';
+    tell('still', still);
+    if (poll) { clearTimeout(poll); poll = null; look(); }
   }
   /** One pet on the desktop. */
   function pet() {
@@ -286,6 +337,8 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     stopHelper();
     clearTimeout(poll); poll = null;
     lookOff = false;
+    petAt = null; seats = [];
+    sight.stop();
     listening = false; shown = false; over = false; covered = false; atBack = false; resting = false; petShown = null; lastAt = ''; dock = null;
     const w = win;
     win = null;
@@ -356,10 +409,13 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     listening = true; petShown = null; lastAt = '';
     win.webContents.setZoomFactor(ZOOM);
     measure(); pet();
+    tell('still', sight.state !== 'moving');
     tell('slow', electron.powerMonitor.onBatteryPower === true);
     if (!lookOff) bringUp();
   });
-  on('over', (yes) => { if (shown && !busy && !covered && !lookOff) catching(yes === true); });
+  on('over', (yes) => { if (shown && !busy && !covered && !lookOff && sight.state === 'moving') catching(yes === true); });
+  // Where the pet is, said as the page goes still.
+  on('petAt', (r) => { petAt = r && [r.x, r.y, r.width, r.height].every(Number.isFinite) ? r : null; });
   // The page says whether the Christmas look is on: before 'ready' when it loads, and at every change.
   on('look', (yes) => {
     if (lookOff === (yes !== true)) return;
@@ -368,13 +424,12 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
   });
   on('away', () => toggle(false)); // an older page, which puts itself away instead
   const rest = (yes) => { if (resting === yes) return; resting = yes; if (mac && helper) watchDock(); };
-  on('resting', (yes) => rest(yes === true));
   on('menu', () => (menu ? menu(win) : electron.Menu.buildFromTemplate([{ label: 'Put the snow away', click: () => toggle(false) }]).popup({ window: win })));
 
   const moved = () => { if (alive()) measure(); };
   for (const name of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(name, moved);
-  electron.powerMonitor.on('lock-screen', () => { catching(false); tell('drop'); rest(true); });
-  electron.powerMonitor.on('unlock-screen', () => rest(false));
+  const gone = (yes) => { if (yes) { catching(false); tell('drop'); } rest(yes); sight.away(yes || covered); };
+  for (const [name, yes] of [['lock-screen', true], ['suspend', true], ['unlock-screen', false], ['resume', false]]) electron.powerMonitor.on(name, () => gone(yes));
   electron.powerMonitor.on('on-battery', () => tell('slow', true));
   electron.powerMonitor.on('on-ac', () => tell('slow', false));
   // After 5 January it closes by itself, also when the app has been open for days.
@@ -385,6 +440,9 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
 
   return {
     start, stop, toggle,
+    /** Something was just chosen: move for a while, so that it is seen to work. */
+    wake: (ms) => sight.wake(ms),
+    get state() { return sight.state; },
     /** A Mac Dock that zooms is in the way of the snow. */
     dockZoomed: () => Boolean(mac && dock && !dock.failed && dock.magnification),
     /** Out of the way for a while: nothing of it in a picture or under a click. */

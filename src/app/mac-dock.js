@@ -71,16 +71,35 @@ function exact() {
   return null;
 }
 
+// The windows in front of the desktop, as plain rectangles. Only each one's bounds, layer, how solid it is and whose it
+// is are read, never its name or what it shows, so macOS asks for no permission.
+function windows(own) {
+  const list = ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0)); // on screen, and not the desktop's own
+  const found = [];
+  for (let i = 0; i < list.count; i++) {
+    const w = list.objectAtIndex(i), of = (key) => Number(ObjC.unwrap(w.objectForKey(key)));
+    if (of('kCGWindowLayer') !== 0 || !(of('kCGWindowAlpha') > 0) || of('kCGWindowOwnerPID') === own) continue;
+    const b = w.objectForKey('kCGWindowBounds'), at = (key) => Math.round(Number(ObjC.unwrap(b.objectForKey(key))));
+    found.push([at('X'), at('Y'), at('Width'), at('Height')]);
+  }
+  return found;
+}
+
 // osascript calls run().
 function run(argv) {
   // Ends when the app that started it has gone. If this cannot be asked, the app's own kill is relied on.
   const parentNow = () => { try { return $.getppid(); } catch (e) { return 0; } };
   const parent = parentNow();
-  let last = '', busyUntil = 0;
+  let last = '', lastWindows = '', busyUntil = 0;
+  const own = Number(argv[2]) || 0;
   while (parentNow() === parent) {
     let line = '';
     try { line = JSON.stringify({ ...read(), exact: argv[0] === 'exact' ? exact() : null }); } catch (e) { line = '{"failed":true}'; }
     if (line !== last) { last = line; say(line); busyUntil = Date.now() + 4000; }
+    // If this cannot be asked nothing is said, and the desktop counts as bare.
+    let seen = '';
+    try { seen = JSON.stringify({ windows: windows(own) }); } catch (e) { /* not this macOS */ }
+    if (seen && seen !== lastWindows) { lastWindows = seen; say(seen); }
     // A run loop, not a sleep: the list of running apps only changes while one is turning.
     $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(argv[1] === 'slow' ? 5 : Date.now() < busyUntil ? 0.25 : 1));
   }

@@ -112,12 +112,12 @@ function fake({ platform = 'linux', date = DECEMBER, loads = true } = {}) {
     getNativeWindowHandle() { const b = Buffer.alloc(8); b.writeBigUInt64LE(1234n); return b; }
     isDestroyed() { return Boolean(this.gone); } destroy() { this.gone = true; }
   }
-  const primary = screenOf();
+  const primary = screenOf(), power = {}, idle = { seconds: 0 }, cursor = { x: 700, y: 820 };
   const electron = {
     BrowserWindow: Win,
-    screen: { getAllDisplays: () => [primary], getPrimaryDisplay: () => primary, getCursorScreenPoint: () => ({ x: 700, y: 820 }), on: () => {} },
+    screen: { getAllDisplays: () => [primary], getPrimaryDisplay: () => primary, getCursorScreenPoint: () => cursor, on: () => {} },
     ipcMain: { removeAllListeners: () => {}, on: (n, f) => { handlers[n] = f; } },
-    powerMonitor: { on: () => {}, onBatteryPower: false },
+    powerMonitor: { on: (n, f) => { power[n] = f; }, onBatteryPower: false, getSystemIdleTime: () => idle.seconds },
     systemPreferences: { isTrustedAccessibilityClient: () => false },
     shell: { openExternal: async (u) => { opened.push(u); } },
     Menu: { buildFromTemplate: (items) => ({ popup: () => { opened.push(items[0].label); items[0].click(); } }) },
@@ -131,7 +131,7 @@ function fake({ platform = 'linux', date = DECEMBER, loads = true } = {}) {
   };
   const snow = createDeskSnow({ electron, url: (ticked) => `http://localhost:3210/desk-snow.html${ticked ? '?ticked=1' : ''}`, origin: () => 'http://localhost:3210', state: () => state, saveState: () => {}, platform, spawnImpl, now: date });
   const ask = (name, value, win = made.at(-1), sender = win.webContents, frame = win.webContents.mainFrame) => handlers[`desk-snow:${name}`]({ sender, senderFrame: frame }, value);
-  return { snow, made, state, spawned, opened, ask };
+  return { snow, made, state, spawned, opened, ask, power, idle, cursor };
 }
 
 test('off until ticked: no window, and ticking makes one that ignores the mouse and takes no focus', (t) => {
@@ -247,7 +247,7 @@ test('on Windows it is seen only when the helper says it is at the back, and is 
   assert.equal(win.opacity, 1);
   await say('covered');
   assert.deepEqual([win.shown, win.opacity, win.ignore], [true, 0, true]);
-  assert.ok(win.said.some(([n, v]) => n === 'desk-snow:rest' && v === true));
+  assert.ok(win.said.some(([n, v]) => n === 'desk-snow:still' && v === true));
   await say('clear');
   assert.equal(win.opacity, 0, 'not until it is at the back again');
   await say('back');
@@ -267,7 +267,7 @@ const encoded = (s) => ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buff
 const STAND_IN = `Add-Type -TypeDefinition @'
 using System; public static class PalsSnow { static int n = 0; public static bool SetProcessDPIAware() { return true; }
 public static bool SetWindowPos(IntPtr a, IntPtr b, int c, int d, int e, int f, uint g) { return true; }
-public static IntPtr GetForegroundWindow() { return (IntPtr)1; } public static bool Covered(IntPtr m) { return ++n % 2 == 0; } }
+public static IntPtr GetForegroundWindow() { return (IntPtr)1; } public static bool Look(IntPtr m, out int bare) { bare = 70; return ++n % 2 == 0; } }
 '@`;
 
 test('the helper keeps looking while it waits for the app, answers it at once, and ends with it', { skip: PWSH ? false : 'no PowerShell on this machine', timeout: 90_000 }, async () => {
@@ -309,7 +309,7 @@ test('on a Mac it sits just under ordinary windows, follows the Dock and knows w
   assert.deepEqual(win.top, [true, 'normal', -1]);
   f.ask('ready');
   assert.equal(f.spawned[0].file, 'osascript');
-  assert.equal(f.spawned[0].args.at(-2), 'count', 'never asks for Accessibility by itself');
+  assert.equal(f.spawned[0].args.at(-3), 'count', 'never asks for Accessibility by itself');
   f.spawned[0].stdout.write(`${JSON.stringify(DOCK)}\n`); await wait();
   assert.equal(win.said.filter(([n]) => n === 'desk-snow:box').at(-1)[1].walls, false);
   assert.equal(f.snow.dockZoomed(), false);
@@ -322,14 +322,42 @@ test('on a Mac it sits just under ordinary windows, follows the Dock and knows w
 
 test('the pointer is read often only near the snow', () => assert.deepEqual([RATES.near, RATES.far], [16, 125]));
 
-test('the Dock helper slows while nothing moves', async (t) => {
+test('the Mac helper looks less often while the screen is locked', async (t) => {
   const f = fake({ platform: 'darwin' });
   t.after(() => f.snow.close());
   f.snow.toggle(true);
   f.ask('ready');
-  f.ask('resting', true);
-  assert.equal(f.spawned.at(-1).args.at(-1), 'slow');
-  f.ask('resting', false);
-  assert.equal(f.spawned.at(-1).args.at(-1), 'normal');
+  f.power['lock-screen']();
+  assert.equal(f.spawned.at(-1).args.at(-2), 'slow');
+  assert.equal(f.snow.state, 'away');
+  f.power['unlock-screen']();
+  assert.equal(f.spawned.at(-1).args.at(-2), 'normal');
   assert.match(read('src/app/mac-dock.js'), /ObjC\.import\('unistd'\)/);
+});
+
+test('held still the page hears nothing of the pointer, and only the pet takes the mouse', async (t) => {
+  const f = fake({ platform: 'darwin' });
+  t.after(() => f.snow.close());
+  f.snow.toggle(true);
+  f.ask('ready');
+  const win = f.made[0], heard = (name) => win.said.filter(([n]) => n === `desk-snow:${name}`);
+  Object.assign(f.cursor, { x: 700, y: 820 });
+  await wait(200);
+  assert.ok(heard('at').length > 0, 'near the snow it is told');
+  f.idle.seconds = 120;
+  await wait(2600);
+  assert.equal(f.snow.state, 'still');
+  assert.equal(heard('still').at(-1)[1], true);
+  const before = win.said.length;
+  f.ask('petAt', { x: 100, y: 100, width: 40, height: 40 });
+  for (let i = 0; i < 4; i++) { Object.assign(f.cursor, { x: 300 + i * 50, y: 400 }); await wait(300); }
+  assert.equal(win.said.length, before, 'nothing at all is said to it');
+  assert.equal(win.ignore, true);
+  Object.assign(f.cursor, { x: Math.round(120 * 1.4), y: 25 + Math.round(120 * 1.4) });
+  await wait(600);
+  assert.equal(win.ignore, false, 'a right-click on the pet still works');
+  f.idle.seconds = 0;
+  Object.assign(f.cursor, { x: 10, y: 30 });
+  await wait(600);
+  assert.equal(f.snow.state, 'moving');
 });

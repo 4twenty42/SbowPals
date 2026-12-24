@@ -39,7 +39,7 @@ function wear() {
   lastSnow = snowing();
   tell('wear', { who: wornId(), made: made(), snow: lastSnow });
 }
-function choosePet(id) { settings.pet = id; save(); wear(); }
+function choosePet(id) { settings.pet = id; save(); desk?.wake(); wear(); }
 
 // ---- pictures ----------------------------------------------------------------------------------------------------------
 const pictureFile = (id, part) => path.join(petsDir, `${id}-${part}.img`);
@@ -87,6 +87,7 @@ async function makeYourOwn() {
     return;
   }
   shell.showItemInFolder(filePath);
+  desk?.wake();
   speak('Give that to an AI!', 5000);
 }
 
@@ -114,6 +115,7 @@ async function addPet(text) {
       item = core.readPet(text, custom);
       if (made().length >= custom.MAX_PETS) throw new Error(`There is room for ${custom.MAX_PETS} made pets. Remove one first (Add a pet you made > Remove).`);
     } catch (e) { await problem(e.message); return; }
+    desk?.wake(130_000);
     speak('Drawing your pet...', 130_000);
     const result = await draw(item);
     const small = core.pictureBytes(result.small), parts = core.pictureBytes(result.parts), icon = core.pictureBytes(result.icon);
@@ -167,7 +169,7 @@ function menu() {
       ...(mine.length ? [{ type: 'separator' }, ...mine.map((p) => ({ label: `Remove ${p.name}`, click: () => removePet(p.id) }))] : []),
     ] },
     { type: 'separator' },
-    { label: 'Snow and hats', type: 'checkbox', checked: snowing(), click: () => { settings.snow = core.chooseSnow(!snowing()); save(); wear(); } },
+    { label: 'Snow and hats', type: 'checkbox', checked: snowing(), click: () => { settings.snow = core.chooseSnow(!snowing()); save(); desk?.wake(); wear(); } },
     { label: 'Start with the computer', type: 'checkbox', checked: startsWithComputer(), click: () => setStart(!startsWithComputer()) },
     ...(desk?.dockZoomed() ? [{ label: 'Turn off Dock zoom to put snow on the Dock...', click: () => { shell.openExternal(ZOOM_PANE).catch(() => {}); } }] : []),
     { type: 'separator' },
@@ -262,6 +264,6 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('window-all-closed', () => { /* it lives in the tray; the window is made again */ });
   // Opened again while it runs, most likely because they can't see it.
-  app.on('second-instance', () => { if (tray) whereItIs().catch((e) => log('hello:', e.message)); });
+  app.on('second-instance', () => { desk?.wake(); if (tray) whereItIs().catch((e) => log('hello:', e.message)); });
   app.whenReady().then(start).catch((e) => { log('Snow Pals could not start:', e.message); app.quit(); });
 }
