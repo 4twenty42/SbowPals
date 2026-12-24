@@ -6,6 +6,7 @@ import { drawPictures } from './pet-render.js';
 import { installMotion } from './motion-policy.js';
 import { motion } from './places/tile-motion.js';
 import { createPetClock } from './pet-clock.js';
+import { pace } from './pace.js';
 import { snowNow } from './festive/snow.js';
 import { setFestive, setSeason } from './festive/season.js';
 import { dressForChristmas } from './pets.js';
@@ -160,6 +161,7 @@ app?.listen((name, value) => {
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: value.x, clientY: value.y, pointerType: 'mouse', bubbles: true }));
   } else if (name === 'slow') snowNow()?.slow(value);
   else if (name === 'still') hold(value);
+  else if (name === 'hz') pace.screen(value);
   else if (name === 'drop') { window.dispatchEvent(new Event('blur')); at = null; setOver(false); }
   else if (name === 'wear') wear(value);
   else if (name === 'say') speak(value);

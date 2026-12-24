@@ -1,7 +1,7 @@
 {
   "name": "snow-pals",
   "productName": "Snow Pals",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Snow on your Dock or taskbar, with a pet to keep you company.",

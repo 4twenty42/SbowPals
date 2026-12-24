@@ -61,10 +61,10 @@ function layout({ platform, displays, primary, dock = null }) {
   if (mac && dock && !dock.failed && gapOf(display) > 10 && dock.orientation === 'bottom' && !dock.autohide && !dock.magnification) {
     const gap = gapOf(display), at = dockWidth(dock, width, gap);
     const x = at.x === null ? Math.round((width - at.width) / 2) : at.x - window.x;
-    return { window, area: display.workArea, onDock: true, box: { x, width: at.width, top: line, radius: Math.max(8, Math.min(20, Math.round(gap * 0.28))), walls: false, fill: false, petRight: 8 } };
+    return { window, hz: display.displayFrequency || 60, area: display.workArea, onDock: true, box: { x, width: at.width, top: line, radius: Math.max(8, Math.min(20, Math.round(gap * 0.28))), walls: false, fill: false, petRight: 8 } };
   }
   const low = mac || line >= window.height - 1;
-  return { window, area: display.workArea, onDock: false, box: { x: -EDGE, width: width + 2 * EDGE, top: low ? window.height - UNDER : line, radius: 0, walls: true, fill: low, petRight: EDGE + 90 } };
+  return { window, hz: display.displayFrequency || 60, area: display.workArea, onDock: false, box: { x: -EDGE, width: width + 2 * EDGE, top: low ? window.height - UNDER : line, radius: 0, walls: true, fill: low, petRight: EDGE + 90 } };
 }
 
 /** The same place in the page's own measure. */
@@ -197,7 +197,7 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
 
   function measure() {
     place = layout({ platform, displays: screen.getAllDisplays(), primary: screen.getPrimaryDisplay(), dock });
-    if (alive()) { win.setResizable(true); win.setBounds(place.window); win.setResizable(false); tell('box', inPage(place.box)); }
+    if (alive()) { win.setResizable(true); win.setBounds(place.window); win.setResizable(false); tell('hz', place.hz); tell('box', inPage(place.box)); }
   }
 
   // ---- the helper: the Dock on a Mac, the back of the pile and "covered" on Windows ----

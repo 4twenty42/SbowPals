@@ -1,7 +1,8 @@
 // The falling flakes, each a small ready-made picture that the graphics chip moves by itself: no script and no repainting
 // per frame, so they fall as smoothly as the screen refreshes. The same sizes, speeds and sway as before (snow-sim.js);
-// script only hears when one lands, and sends it round again.
+// script only hears when one lands, and sends it round again. On a very fast screen the same movements are stepped (pace.js).
 import { createFlakes, newFlake } from './snow-sim.js';
+import { pace } from '../pace.js';
 
 const DEPTH_ALPHA = [0.55, 0.78, 1];
 const TURN_SPEED = 0.6;   // how fast a crystal turns, in radians a second
@@ -9,7 +10,7 @@ const STEP_MS = 400;      // how far apart the points along a flake's path are; 
 
 /** `host` is the element behind everything that the flakes are put in; `land(x)` hears of one that reaches the box. */
 export function createFlakeLayer(host, { land = () => {}, most = 110, random = Math.random } = {}) {
-  let width = 0, height = 0, target = null, pictures = null, alpha = 0.6, paused = false;
+  let width = 0, height = 0, target = null, pictures = null, alpha = 0.6, paused = false, unstep = null;
   let flakes = [];
 
   const picture = (f) => (f.crystal ? pictures.crystal : pictures.soft);
@@ -38,7 +39,8 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
       path.push({ transform: `translate3d(${across(seconds).toFixed(2)}px, ${(y + f.v * seconds).toFixed(2)}px, 0)${turn}` });
     }
     one.move = one.img.animate(path, { duration: millis, fill: 'forwards' });
-    if (paused) one.move.pause();
+    one.millis = millis; one.over = false;
+    if (paused || pace.stepped) one.move.pause();
     one.move.onfinish = () => {
       if (lands) land(one.lands);
       if (f.crystal) f.turn = (f.turn + millis / 1000 * TURN_SPEED) % (Math.PI * 2);
@@ -63,6 +65,22 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
     start(one, f.y);
     return one;
   }
+  /** One beat: each flake a little further along its path. One at its end is finished once, which sends it round again. */
+  function step(passed) {
+    for (const one of flakes) {
+      const time = (Number(one.move.currentTime) || 0) + passed;
+      if (time < one.millis) one.move.currentTime = time;
+      else if (!one.over) { one.over = true; one.move.finish(); }
+    }
+  }
+  /** By themselves, or by the beat, or not at all. */
+  function go() {
+    const beat = !paused && flakes.length > 0 && pace.stepped;
+    if (beat && !unstep) unstep = pace.step(step);
+    if (!beat && unstep) { unstep(); unstep = null; }
+    for (const one of flakes) { if (paused || pace.stepped) one.move.pause(); else one.move.play(); }
+  }
+  const unhear = pace.changed(go);
   function drop(one) { one.move?.cancel(); one.img.remove(); }
 
   return {
@@ -80,6 +98,7 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
       this.clear();
       width = w; height = h;
       flakes = createFlakes({ width: w, height: h, random, most }).flakes.map(make);
+      go();
     },
     /** Where the box is ({ left, top, width }), or null. Flakes already falling are aimed again from where they are. */
     box(next) {
@@ -93,8 +112,9 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
         start(one, y);
       }
     },
-    pause() { if (paused) return; paused = true; for (const o of flakes) o.move.pause(); },
-    play() { if (!paused) return; paused = false; for (const o of flakes) o.move.play(); },
-    clear() { for (const one of flakes) drop(one); flakes = []; paused = false; },
+    pause() { if (paused) return; paused = true; go(); },
+    play() { if (!paused) return; paused = false; go(); },
+    clear() { for (const one of flakes) drop(one); flakes = []; paused = false; go(); },
+    stop() { this.clear(); unhear(); },
   };
 }
