@@ -236,7 +236,7 @@ function start(main, box) {
   function watch() {
     if (!festiveOn()) { uninstallSnow(); return; }
     if (document.hidden) return;
-    if (desk && (motion.resting || paused)) return;
+    if (desk && (motion.resting || paused) && shown) return; // snow that begins while all is held still is drawn once
     // A page that redraws itself may have taken a canvas with it.
     if (!back.isConnected) main.prepend(back);
     if (!front.isConnected) document.body.appendChild(front);
@@ -258,7 +258,17 @@ function start(main, box) {
       sim.rest();
       sky.clear();
     }
+    if (desk && motion.resting) dropLoose();
     if (moved || sim.version !== drawn) paintFront();
+  }
+  /** Held still, nothing may hang in the air: what flies or falls is gone, what lies stays. */
+  function dropLoose() {
+    if (!sim) return;
+    const lying = sim.balls.filter((b) => b.state === 'ground');
+    if (lying.length === sim.balls.length && !sim.splats.length && !sim.bits.length) return;
+    sim.balls.splice(0, sim.balls.length, ...lying);
+    sim.splats.length = 0; sim.bits.length = 0;
+    moved = true;
   }
   function theme() {
     colours = readColours();
@@ -445,7 +455,7 @@ function start(main, box) {
   motion.start();
   const rested = motion.onRest((resting) => {
     // Resting, not even the watch runs.
-    if (resting) { letGo(true); clearInterval(watcher); if (desk) fade(true); else halt(); return; }
+    if (resting) { letGo(true); clearInterval(watcher); if (desk) { fade(true); refresh(); } else halt(); return; }
     watcher = setInterval(watch, WATCH_MS);
     if (desk) fade(false);
     watch();
@@ -454,6 +464,7 @@ function start(main, box) {
   front.style.display = 'none';
   theme();
   watch();
+  if (motion.resting) clearInterval(watcher);
 
   return {
     /** What the tests look at. */

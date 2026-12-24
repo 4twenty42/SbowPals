@@ -60,11 +60,17 @@ motion.onRest((resting) => { if (!resting) speakNow(); });
 document.addEventListener('visibilitychange', speakNow);
 
 // ---- holding still ----
+let held = false;
 function hold(still) {
+  held = still;
   if (still) clock.stop(); else clock.start();
   motion.hold(still);
   if (!still) return;
   setOver(false);
+  sayPetAt();
+}
+/** Held still, the app watches the pointer for the pet: it has to know where the pet is. */
+function sayPetAt() {
   const r = petNow()?.getBoundingClientRect();
   app?.petAt(r && r.width ? { x: r.x, y: r.y, width: r.width, height: r.height } : null);
 }
@@ -131,7 +137,9 @@ function place(p) {
   // Read before the new place is set, so a glide that is cut short carries on from where it had got to.
   const from = { left: `${box.offsetLeft}px`, width: `${box.offsetWidth}px` };
   box.style.left = `${p.x}px`; box.style.width = `${p.width}px`; box.style.top = `${p.top}px`;
-  if (!still.matches) box.animate([from, { left: box.style.left, width: box.style.width }], { duration: 250, easing: 'ease' });
+  // The Dock grew or shrank while everything is held still: the pet has moved with it.
+  const there = () => { if (held) sayPetAt(); };
+  if (still.matches) there(); else box.animate([from, { left: box.style.left, width: box.style.width }], { duration: 250, easing: 'ease' }).onfinish = there;
   box.style.borderTopLeftRadius = box.style.borderTopRightRadius = `${p.radius}px`;
   box.style.setProperty('--pet-right', `${p.petRight}px`);
   box.dataset.walls = p.walls ? '1' : '0';
