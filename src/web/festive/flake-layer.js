@@ -4,7 +4,8 @@
 import { createFlakes, newFlake } from './snow-sim.js';
 
 const DEPTH_ALPHA = [0.55, 0.78, 1];
-const TURN_MS = (Math.PI * 2 / 0.6) * 1000;   // a crystal turns once in this long
+const TURN_SPEED = 0.6;   // how fast a crystal turns, in radians a second
+const STEP_MS = 400;      // how far apart the points along a flake's path are; straight lines between them
 
 /** `host` is the element behind everything that the flakes are put in; `land(x)` hears of one that reaches the box. */
 export function createFlakeLayer(host, { land = () => {}, most = 110, random = Math.random } = {}) {
@@ -14,27 +15,33 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
   const picture = (f) => (f.crystal ? pictures.crystal : pictures.soft);
   const size = (f) => (f.crystal ? f.r * 3.6 : f.r * 3.1);
   /** How far through its fall a flake is, in pixels down. */
-  const depthNow = (one) => one.from + one.f.v * ((Number(one.fall.currentTime) || 0) / 1000);
+  const depthNow = (one) => one.from + one.f.v * ((Number(one.move.currentTime) || 0) / 1000);
 
-  /** Start one falling from `y`: where it will end up is worked out now, so nothing has to watch it on the way. */
+  /** Start one falling from `y`: its whole path down, sway and turning included, is worked out now, so it is one animation
+   *  on one picture and nothing has to watch it on the way. */
   function start(one, y) {
     const { f } = one, speed = 0.5 + f.depth * 0.25, swing = f.sway / speed;
     one.from = y;
     one.base = f.x + swing * Math.cos(f.phase);
+    const across = (seconds) => one.base - swing * Math.cos(f.phase + speed * seconds);
     // Onto the box if it will be over it when it gets down to it, otherwise off the bottom.
     let to = height + 6, lands = false;
     if (target && f.depth > 0 && y < target.top) {
-      const seconds = (target.top - y) / f.v, x = one.base - swing * Math.cos(f.phase + speed * seconds);
+      const x = across((target.top - y) / f.v);
       if (x > target.left && x < target.left + target.width) { to = target.top; lands = true; one.lands = x - target.left; }
     }
-    one.fall?.cancel(); one.sway?.cancel();
-    const millis = Math.max(1, (to - y) / f.v * 1000);
-    one.fall = one.outer.animate([{ transform: `translate3d(${one.base}px, ${y}px, 0)` }, { transform: `translate3d(${one.base}px, ${to}px, 0)` }], { duration: millis, fill: 'forwards' });
-    one.sway = one.inner.animate([{ transform: `translate3d(${-swing}px, 0, 0)` }, { transform: `translate3d(${swing}px, 0, 0)` }],
-      { duration: Math.PI / speed * 1000, iterations: Infinity, direction: 'alternate', easing: 'cubic-bezier(.37, 0, .63, 1)', iterationStart: (f.phase % (Math.PI * 2)) / Math.PI });
-    if (paused) { one.fall.pause(); one.sway.pause(); one.turn?.pause(); }
-    one.fall.onfinish = () => {
+    one.move?.cancel();
+    const millis = Math.max(1, (to - y) / f.v * 1000), steps = Math.ceil(millis / STEP_MS), path = [];
+    for (let i = 0; i <= steps; i++) {
+      const seconds = millis / 1000 * i / steps;
+      const turn = f.crystal ? ` rotate(${(f.turn + seconds * TURN_SPEED).toFixed(3)}rad)` : '';
+      path.push({ transform: `translate3d(${across(seconds).toFixed(2)}px, ${(y + f.v * seconds).toFixed(2)}px, 0)${turn}` });
+    }
+    one.move = one.img.animate(path, { duration: millis, fill: 'forwards' });
+    if (paused) one.move.pause();
+    one.move.onfinish = () => {
       if (lands) land(one.lands);
+      if (f.crystal) f.turn = (f.turn + millis / 1000 * TURN_SPEED) % (Math.PI * 2);
       dress(one, newFlake(random, width, -6));
       start(one, -6);
     };
@@ -44,23 +51,19 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
     one.f = f;
     const s = size(f);
     one.img.src = picture(f);
-    Object.assign(one.img.style, { width: `${s}px`, height: `${s}px`, margin: `${-s / 2}px 0 0 ${-s / 2}px` });
-    one.outer.style.opacity = String(alpha * DEPTH_ALPHA[f.depth]);
-    one.turn?.cancel();
-    one.turn = f.crystal ? one.img.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: TURN_MS, iterations: Infinity, iterationStart: (f.turn % (Math.PI * 2)) / (Math.PI * 2) }) : null;
-    if (paused) one.turn?.pause();
+    Object.assign(one.img.style, { width: `${s}px`, height: `${s}px`, margin: `${-s / 2}px 0 0 ${-s / 2}px`, opacity: String(alpha * DEPTH_ALPHA[f.depth]) });
   }
 
   function make(f) {
-    const outer = document.createElement('div'), inner = document.createElement('div'), img = document.createElement('img');
+    const img = document.createElement('img');
     img.alt = ''; img.draggable = false;
-    inner.appendChild(img); outer.appendChild(inner); host.appendChild(outer);
-    const one = { outer, inner, img };
+    host.appendChild(img);
+    const one = { img };
     dress(one, f);
     start(one, f.y);
     return one;
   }
-  function drop(one) { one.fall?.cancel(); one.sway?.cancel(); one.turn?.cancel(); one.outer.remove(); }
+  function drop(one) { one.move?.cancel(); one.img.remove(); }
 
   return {
     get count() { return flakes.length; },
@@ -83,14 +86,15 @@ export function createFlakeLayer(host, { land = () => {}, most = 110, random = M
       if (next?.left === target?.left && next?.top === target?.top && next?.width === target?.width) return;
       target = next;
       for (const one of flakes) {
-        const y = depthNow(one), speed = 0.5 + one.f.depth * 0.25;
-        one.f.phase += speed * ((Number(one.fall.currentTime) || 0) / 1000);
+        const y = depthNow(one), speed = 0.5 + one.f.depth * 0.25, seconds = (Number(one.move.currentTime) || 0) / 1000;
+        one.f.phase += speed * seconds;
+        if (one.f.crystal) one.f.turn = (one.f.turn + seconds * TURN_SPEED) % (Math.PI * 2);
         one.f.x = one.base - one.f.sway / speed * Math.cos(one.f.phase);
         start(one, y);
       }
     },
-    pause() { if (paused) return; paused = true; for (const o of flakes) { o.fall.pause(); o.sway.pause(); o.turn?.pause(); } },
-    play() { if (!paused) return; paused = false; for (const o of flakes) { o.fall.play(); o.sway.play(); o.turn?.play(); } },
+    pause() { if (paused) return; paused = true; for (const o of flakes) o.move.pause(); },
+    play() { if (!paused) return; paused = false; for (const o of flakes) o.move.play(); },
     clear() { for (const one of flakes) drop(one); flakes = []; paused = false; },
   };
 }

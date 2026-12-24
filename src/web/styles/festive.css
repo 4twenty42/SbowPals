@@ -5,9 +5,8 @@
 /* Behind the page's words: over #main's own background and glow, under everything else in it. */
 #main:has(> .snow-back) { position: relative; isolation: isolate; }
 .snow-back { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; overflow: hidden; }
-/* Each flake: a box that falls, one inside it that sways, and its picture. */
-.snow-back > div { position: absolute; top: 0; left: 0; will-change: transform; }
-.snow-back > div > div, .snow-back img { display: block; will-change: transform; }
+/* Each flake: one picture, moved along its whole path. */
+.snow-back > img { position: absolute; top: 0; left: 0; display: block; will-change: transform; }
 /* Over the page and the sidebar, under menus, pickers and dialogs. It never takes a press. */
 .snow-front { position: fixed; top: 0; left: 0; z-index: 55; pointer-events: none !important; }
 

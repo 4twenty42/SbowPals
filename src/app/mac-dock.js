@@ -1,6 +1,6 @@
 // The Mac's Dock, for the desktop snow (desk-snow.cjs). Run as JavaScript for Automation: `osascript -l JavaScript -e
-// <this file> exact|count`. It prints one line of JSON about the Dock when something changes, looking once a second (four
-// times a second for a few seconds after a change), and ends when the app that started it has gone.
+// <this file> exact|count`. It prints one line of JSON about the Dock when something changes, looking every five seconds
+// (four times a second for a few seconds after a change), another about the windows, looked at once a second, and ends when the app that started it has gone.
 // It only reads. `count` needs no permission: the Dock's own settings and the apps that are running. `exact` also reads
 // the size of the Dock's list of icons, which needs Accessibility; it is passed only when the app already has it.
 'use strict';
@@ -92,10 +92,15 @@ function run(argv) {
   const parent = parentNow();
   let last = '', lastWindows = '', busyUntil = 0;
   const own = Number(argv[2]) || 0;
+  let dockDue = 0;
   while (parentNow() === parent) {
-    let line = '';
-    try { line = JSON.stringify({ ...read(), exact: argv[0] === 'exact' ? exact() : null }); } catch (e) { line = '{"failed":true}'; }
-    if (line !== last) { last = line; say(line); busyUntil = Date.now() + 4000; }
+    // The Dock seldom changes and is the dearer thing to ask about, so it is read every few seconds; the windows each time.
+    if (Date.now() >= dockDue || Date.now() < busyUntil) {
+      let line = '';
+      try { line = JSON.stringify({ ...read(), exact: argv[0] === 'exact' ? exact() : null }); } catch (e) { line = '{"failed":true}'; }
+      if (line !== last) { last = line; say(line); busyUntil = Date.now() + 4000; }
+      dockDue = Date.now() + 5000;
+    }
     // If this cannot be asked nothing is said, and the desktop counts as bare.
     let seen = '';
     try { seen = JSON.stringify({ windows: windows(own) }); } catch (e) { /* not this macOS */ }
