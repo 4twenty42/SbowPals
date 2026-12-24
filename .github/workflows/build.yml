@@ -65,6 +65,8 @@ jobs:
           if-no-files-found: error
 
   release:
+    # A build of a branch is for trying out: only main and version tags are published.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     needs: installers
     runs-on: ubuntu-latest
     timeout-minutes: 10
