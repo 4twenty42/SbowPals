@@ -1,6 +1,6 @@
 // The Mac's Dock, for the desktop snow (desk-snow.cjs). Run as JavaScript for Automation: `osascript -l JavaScript -e
 // <this file> exact|count`. It prints one line of JSON about the Dock when something changes, looking every five seconds
-// (four times a second for a few seconds after a change), another about the windows, looked at once a second, and ends when the app that started it has gone.
+// (four times a second for a few seconds after a change), another about the windows, looked at every second or two, and ends when the app that started it has gone.
 // It only reads. `count` needs no permission: the Dock's own settings and the apps that are running. `exact` also reads
 // the size of the Dock's list of icons, which needs Accessibility; it is passed only when the app already has it.
 'use strict';
@@ -92,7 +92,7 @@ function run(argv) {
   const parent = parentNow();
   let last = '', lastWindows = '', busyUntil = 0;
   const own = Number(argv[2]) || 0;
-  let dockDue = 0;
+  let dockDue = 0, movedAt = 0;
   while (parentNow() === parent) {
     // The Dock seldom changes and is the dearer thing to ask about, so it is read every few seconds; the windows each time.
     if (Date.now() >= dockDue || Date.now() < busyUntil) {
@@ -104,8 +104,9 @@ function run(argv) {
     // If this cannot be asked nothing is said, and the desktop counts as bare.
     let seen = '';
     try { seen = JSON.stringify({ windows: windows(own) }); } catch (e) { /* not this macOS */ }
-    if (seen && seen !== lastWindows) { lastWindows = seen; say(seen); }
+    if (seen && seen !== lastWindows) { lastWindows = seen; movedAt = Date.now(); say(seen); }
+    // Windows that have stayed put for a while are asked about half as often.
     // A run loop, not a sleep: the list of running apps only changes while one is turning.
-    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(argv[1] === 'slow' ? 5 : Date.now() < busyUntil ? 0.25 : 1));
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(argv[1] === 'slow' ? 5 : Date.now() < busyUntil ? 0.25 : Date.now() - movedAt < 5000 ? 1 : 2));
   }
 }
