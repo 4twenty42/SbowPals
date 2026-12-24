@@ -1,4 +1,4 @@
-// The beat for very fast screens: quiet up to 125 refreshes a second, near 60 above that, one frame asked for per beat,
+// The beat for fast screens: quiet under 100 refreshes a second, near 60 from there up, one frame asked for per beat,
 // and nothing left running once nobody listens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,12 +29,12 @@ function screenAt(hz) {
 }
 
 test('ordinary screens are left alone, fast ones step near 60 a second and evenly', () => {
-  for (const [hz, wanted] of [[60, 0], [120, 0], [144, 72], [165, 55], [239, 59.75], [360, 60]]) {
+  for (const [hz, wanted] of [[60, 0], [75, 0], [120, 60], [144, 72], [165, 55], [239, 59.75], [360, 60]]) {
     const screen = screenAt(hz), pace = createPace(screen.parts), gaps = [];
     pace.screen(hz);
     pace.step((passed) => gaps.push(passed));
     screen.run(2);
-    assert.equal(pace.stepped, wanted > 0, `${hz}`);
+    assert.deepEqual([pace.beating, pace.stepped], [wanted > 0, hz > 125], `${hz}`);
     assert.ok(Math.abs(gaps.length / 2 - wanted) <= 2, `${hz}: ${gaps.length / 2} a second`);
     assert.equal(screen.asked, gaps.length, 'one frame for each beat');
     if (wanted) assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.01, 'even');

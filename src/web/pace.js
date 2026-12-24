@@ -1,8 +1,8 @@
 // One steady beat for everything small that moves by itself, on screens faster than most. Drawing a see-through window as
 // big as the screen 240 times a second costs more than a whole processor core, and nothing here moves more than about a
-// point in a sixtieth of a second. So above 125 a second the flakes and the pet step together, near 60 a second and always
-// on a refresh of the screen. Up to 125 the graphics chip moves the flakes at the screen's own rate and this stays quiet.
-const FAST = 125, WANTED = 60;
+// point in a sixtieth of a second. So from 100 a second up the pet steps near 60 a second, always on a refresh of the
+// screen, and above 125 the flakes step with it. Below that the graphics chip moves the flakes at the screen's own rate.
+const QUICK = 100, FAST = 125, WANTED = 60;
 
 export function createPace({ frame = (fn) => requestAnimationFrame(fn), later = (fn, ms) => setTimeout(fn, ms), cancel = (id) => clearTimeout(id), cancelFrame = (id) => cancelAnimationFrame(id) } = {}) {
   const steps = new Set(), hearers = new Set();
@@ -25,14 +25,15 @@ export function createPace({ frame = (fn) => requestAnimationFrame(fn), later = 
     timer = 0; asked = 0; last = 0;
   }
   return {
-    /** Things are to be moved by step() and not by themselves. */
-    get stepped() { return every > 1; },
+    /** The pet is to be moved by step() and not by itself; and the flakes too. */
+    get beating() { return every > 1; },
+    get stepped() { return hz > FAST; },
     /** How often the screen draws. `changed` hearers are told when that switches stepping on or off. */
     screen(rate) {
-      const next = Number(rate) > 0 ? Number(rate) : 60, was = every > 1;
+      const next = Number(rate) > 0 ? Number(rate) : 60, was = [every > 1, hz > FAST].join();
       hz = next;
-      every = hz > FAST ? Math.max(2, Math.round(hz / WANTED)) : 1;
-      if (was !== every > 1) for (const fn of hearers) fn();
+      every = hz >= QUICK ? Math.max(2, Math.round(hz / WANTED)) : 1;
+      if (was !== [every > 1, hz > FAST].join()) for (const fn of hearers) fn();
       settle();
     },
     changed(fn) { hearers.add(fn); return () => hearers.delete(fn); },
