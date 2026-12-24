@@ -486,7 +486,7 @@ function start(main, box) {
       return Boolean(p && x > p.left && x < p.right && y > p.top && y < p.bottom);
     },
     stop() {
-      halt(); clearTimeout(fading);
+      halt(); clearTimeout(fading); sky.stop();
       life.abort(); clearInterval(watcher); resized.disconnect(); looks.disconnect(); rested();
       html.classList.remove('snow-grab', 'snow-grabbing', 'snowy');
       back.remove(); front.remove();

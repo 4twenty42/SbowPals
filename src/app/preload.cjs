@@ -2,7 +2,7 @@
 // (desk-snow.cjs) listens for; the rest are about which pet is worn and drawing one that was just made.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const SNOW = ['box', 'at', 'pet', 'slow', 'drop', 'still'];
+const SNOW = ['box', 'at', 'pet', 'slow', 'drop', 'still', 'hz'];
 const OURS = ['wear', 'say', 'draw'];
 contextBridge.exposeInMainWorld('pals', {
   ready: () => { ipcRenderer.send('desk-snow:ready'); ipcRenderer.send('pals:ready'); },
