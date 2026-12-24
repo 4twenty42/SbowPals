@@ -1,0 +1,6 @@
+Make your own pet for Snow Pals
+
+1. Open any AI that takes files (ChatGPT, Claude, Gemini).
+2. Add this zip, or the files inside it, and say what pet you want.
+3. Save what it gives you (a file called my-pet.json), or copy the text.
+4. Right-click your pet > Add a pet you made > From a file, or From what I copied.

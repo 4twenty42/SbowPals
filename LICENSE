@@ -1,0 +1,5 @@
+Snow Pals. All rights reserved: private, not for passing on without the maker's say-so.
+
+Third-party parts keep their own licences:
+- The Geist typeface (src/web/fonts/Geist-400.woff2): SIL Open Font License 1.1, in src/web/fonts/OFL.txt.
+- Electron, inside the installed app: its licence files are installed beside it.

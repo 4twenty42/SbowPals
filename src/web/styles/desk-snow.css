@@ -1,0 +1,16 @@
+/* The snow's page, in a see-through window behind everything (app/desk-snow.cjs).
+   #composer is an empty strip the size of the Dock or along the taskbar: the snow lies on it. */
+@font-face { font-family: 'Geist'; font-weight: 400; font-display: swap; src: url('/fonts/Geist-400.woff2') format('woff2'); }
+body { font-family: var(--font); }
+/* What the pet says: solid, so it reads on any wallpaper. */
+html body.desk-snow .pet .p-say { background: var(--desk-say); color: var(--desk-say-text); font-family: var(--font); box-shadow: var(--desk-say-shadow); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent !important; }
+body { user-select: none; -webkit-user-select: none; transition: opacity .25s; }
+body.changing { opacity: 0; }
+#main { position: fixed !important; inset: 0; background: transparent !important; }
+/* Where it is comes from the app; page.js glides it there, so the snow grows and shrinks with the Dock. */
+#composer { position: fixed; left: -40px; top: calc(100% - 6px); width: calc(100% + 80px); height: 40px; border: 0; background: none; }
+html body.desk-snow #composer > .pet { position: absolute; left: auto; right: var(--pet-right, 40px); bottom: calc(100% - 5px); margin: 0; width: 54px; height: 54px; }
+html.no-pet body.desk-snow #composer > .pet { display: none; }
+/* Along the very bottom of a screen the snow's wavy underside would show a gap. */
+#fill { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; background: var(--snow-shade); }

@@ -1,0 +1,160 @@
+{
+ "name": "Ember",
+ "trait": "Warm",
+ "blurb": "The original. A warm ember that never goes out.",
+ "style": "crafted",
+ "material": "clay",
+ "idle": "breathe",
+ "colors": {
+  "ink": "#2a1009",
+  "orange": "#f4581a",
+  "deep": "#c93a0b",
+  "star": "#ffae3b"
+ },
+ "shapes": [
+  {
+   "type": "ellipse",
+   "cx": 23,
+   "cy": 56,
+   "rx": 5.5,
+   "ry": 3,
+   "depth": 6,
+   "z": 4,
+   "color": "deep",
+   "part": "feet",
+   "mirror": true
+  },
+  {
+   "type": "ellipse",
+   "cx": 11.5,
+   "cy": 44,
+   "rx": 3.8,
+   "ry": 5.6,
+   "z": 4,
+   "turn": -14,
+   "blend": 2,
+   "color": "orange",
+   "part": "armLeft",
+   "mirror": true
+  },
+  {
+   "type": "ellipse",
+   "cx": 32,
+   "cy": 41,
+   "rx": 21,
+   "ry": 16.5,
+   "depth": 17,
+   "color": "orange"
+  },
+  {
+   "type": "tube",
+   "x1": 32,
+   "y1": 38,
+   "x2": 32,
+   "y2": 25,
+   "r1": 17,
+   "r2": 9.5,
+   "blend": 9,
+   "color": "orange"
+  },
+  {
+   "type": "polygon",
+   "points": [
+    [
+     32,
+     2
+    ],
+    [
+     34,
+     9
+    ],
+    [
+     41,
+     11.5
+    ],
+    [
+     34,
+     14
+    ],
+    [
+     32,
+     21
+    ],
+    [
+     30,
+     14
+    ],
+    [
+     23,
+     11.5
+    ],
+    [
+     30,
+     9
+    ]
+   ],
+   "z": 3,
+   "depth": 2.4,
+   "r": 1.2,
+   "color": "star",
+   "material": "glow",
+   "part": "top"
+  }
+ ],
+ "eyes": {
+  "kind": "cute",
+  "color": "ink",
+  "left": {
+   "x": 24.5,
+   "y": 37,
+   "w": 6.6,
+   "h": 8.8
+  },
+  "right": {
+   "x": 39.5,
+   "y": 37,
+   "w": 6.6,
+   "h": 8.8
+  }
+ },
+ "mouth": {
+  "x": 32,
+  "y": 44.5,
+  "w": 7,
+  "kind": "smile"
+ },
+ "cheeks": {
+  "x": 18.5,
+  "y": 44,
+  "color": "#ff6f7d"
+ },
+ "tricks": [
+  {
+   "label": "Flare up",
+   "line": "Whoosh!",
+   "effect": "lightup"
+  },
+  {
+   "label": "Hop",
+   "line": "Hup!",
+   "effect": "jump"
+  }
+ ],
+ "lines": {
+  "hello": [
+   "Hello again."
+  ],
+  "happy": [
+   "Lovely!"
+  ],
+  "sad": [
+   "Let us try again."
+  ],
+  "waiting": [
+   "Your turn."
+  ],
+  "pat": [
+   "Cosy."
+  ]
+ }
+}

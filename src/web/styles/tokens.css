@@ -1,0 +1,40 @@
+/* The colours and movements the pets and the snow draw with. The window is always dark: it lies over a wallpaper. */
+html[data-app-theme]:root {
+  color-scheme: dark;
+  --pet-glow: drop-shadow(0 0 10px rgba(240,150,110,.55));
+  --xmas-white: #FFFAF2;
+  --xmas-white-shade: #D9CEC2;
+  --font: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --pet-right: 16px;
+  --desk-say: #1F1F1F;
+  --desk-say-text: #FAFAFA;
+  --desk-say-shadow: 0 4px 14px rgba(0,0,0,.35);
+  --snow-shade: #9DAFD0;
+  --snow-button: #A9C6F5;
+  --snow-light: #FFFFFF;
+  --snow-flake: #E4ECFA;
+  --snow-fill: #E6EDF8;
+  --snow-edge: #FFFFFF;
+  --snow-edge-alpha: 0;
+  --snow-shadow: rgba(0,0,0,.42);
+  --snow-flake-alpha: .62;
+  --snow-twig: #9A6B45;
+  --snow-carrot: #F2812E;
+  --snow-carrot-shade: #B95412;
+  --snow-coal: #232936;
+  --snow-scarf: #EA6430;
+  --snow-scarf-shade: #B8431A;
+  --xmas-red-a: #F25A60;
+  --xmas-red-b: #E0303A;
+  --xmas-red-c: #AE1E2B;
+  --text: #FAFAFA;
+  --text-2: #EDEDED;
+  --text-3: #CBCBCB;
+  --shadow-pop: 0 12px 32px rgba(0,0,0,.35);
+}
+
+
+/* For someone who asks for less motion, everything but the pets keeps still. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.pet, .pet *), *:not(.pet, .pet *)::before, *:not(.pet, .pet *)::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

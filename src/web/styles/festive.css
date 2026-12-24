@@ -1,0 +1,48 @@
+/* The Christmas look (web/festive/): the two snow canvases, the hand over a snowball, and how Ember's hat moves.
+   Colours are the --snow-* and --xmas-* variables in tokens.css. The pet rules that stop movement (reduced, off, resting,
+   hidden) are at the end of pet.css and cover the hat too. */
+
+/* Behind the page's words: over #main's own background and glow, under everything else in it. */
+#main:has(> .snow-back) { position: relative; isolation: isolate; }
+.snow-back { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+/* Over the page and the sidebar, under menus, pickers and dialogs. It never takes a press. */
+.snow-front { position: fixed; top: 0; left: 0; z-index: 55; pointer-events: none !important; }
+
+html.snow-grab, html.snow-grab * { cursor: grab !important; }
+html.snow-grabbing, html.snow-grabbing * { cursor: grabbing !important; }
+
+/* It stands up in the snow, on the box's top line, not down over its edge; and there is no shadow on the box to see. */
+html.snowy #composer > .pet { margin-bottom: 7px; }
+html.snowy #bottom-slot #composer > .pet { margin: -7px 0 0; }
+html.snowy #composer > .pet .p-shadow { opacity: 0; }
+/* In a chat it is small: its words stand clear of a heap beside it. */
+html.snowy #bottom-slot #composer > .pet .p-say { top: -14px; }
+
+/* ---- the snowflake beside incognito: bright when the snow is on, faint and struck through when off ---- */
+#snow-btn svg { transition: opacity .2s; }
+#snow-btn[aria-pressed="true"] { color: var(--snow-button); }
+#snow-btn[aria-pressed="false"] { position: relative; }
+#snow-btn[aria-pressed="false"] svg { opacity: .55; }
+#snow-btn[aria-pressed="false"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 1.6px; border-radius: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(-45deg); }
+
+/* ---- the hat ---- */
+svg:has(.p-xmas-ember) .p-tuft { display: none; }
+.pet .p-bobble { transform-box: view-box; transform-origin: 43px 6px; animation: xmasSway 3.1s ease-in-out infinite; }
+/* What swings it after a move is worked out from the move itself (festive/ember-moves.js) and added to this. */
+@keyframes xmasSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
+
+/* ---- its moves in the snow (ember-moves.js): the face for each part of one, and what it holds, wears or catches ---- */
+.pet :is(.p-held, .p-clump, .p-flake) { opacity: 0; transform-box: view-box; transform-origin: 0 0; }
+.pet .p-flake path { fill: none; stroke: var(--snow-light); stroke-width: 1.3; stroke-linecap: round; }
+html[data-app-theme="claude-light"] .pet .p-flake path { stroke: var(--snow-flake); }
+.pet:is([data-snow-face="shut"], [data-snow-face="joy"]) :is(.p-open, .p-awake) { display: none; }
+.pet[data-snow-face="shut"] .p-shut, .pet[data-snow-face="joy"] .p-joy { display: block; }
+.pet:is([data-snow-face="shut"], [data-snow-face="joy"], [data-snow-face="oh"]) .p-mouth { display: none; }
+.pet:is([data-snow-face="shut"], [data-snow-face="oh"]) .p-mouth.oh, .pet[data-snow-face="joy"] .p-mouth.grin { display: block; }
+/* Eyes screwed up tight, not just closed. */
+.pet[data-snow-face="shut"] .p-shut > * { transform-box: fill-box; transform-origin: center; }
+.pet[data-snow-face="shut"] .p-shut > :first-child { transform: rotate(20deg); }
+.pet[data-snow-face="shut"] .p-shut > :last-child { transform: rotate(-20deg); }
+.pet[data-snow-face="shut"] .p-doze { display: inline; }
+.pet.fx-cheer .p-stars { animation: petRise 1.9s ease-out; }
+.pet.fx-sleigh .p-notes, .pet.fx-sleigh .p-stars { animation: petRise 2.3s ease-out; }

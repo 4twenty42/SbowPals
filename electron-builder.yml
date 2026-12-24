@@ -1,0 +1,58 @@
+# The two downloads: "Snow Pals Setup.exe" for Windows and "Snow Pals.dmg" for every Mac. `npm run dist` makes the one for
+# the computer it runs on. There is no updater and nothing is published from here.
+appId: uk.snowpals.app
+productName: Snow Pals
+copyright: Snow Pals
+electronVersion: 45.5.0
+directories:
+  app: dist/app
+  output: dist/out
+  buildResources: build
+files:
+  - "**/*"
+asar: true
+npmRebuild: false
+publish: null
+win:
+  icon: dist/icons/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  artifactName: Snow Pals Setup.exe
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Snow Pals
+  uninstallDisplayName: Snow Pals
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+  include: build/installer.nsh
+mac:
+  icon: dist/icons/icon.icns
+  category: public.app-category.entertainment
+  # Left unsigned here; scripts/after-pack.cjs signs the finished app for no particular developer.
+  identity: null
+  target:
+    - target: dmg
+      arch: universal
+  extendInfo:
+    LSUIElement: true
+afterPack: scripts/after-pack.cjs
+dmg:
+  artifactName: Snow Pals.dmg
+  background: build/background.png
+  writeUpdateInfo: false
+  window:
+    width: 540
+    height: 380
+  iconSize: 96
+  contents:
+    - x: 140
+      y: 170
+    - x: 400
+      y: 170
+      type: link
+      path: /Applications

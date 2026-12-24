@@ -1,0 +1,4 @@
+/* Only the one typeface that comes in the box. */
+html[data-app-theme] { --font: Geist, system-ui, sans-serif; }
+/* Where a hat sits, what grows alone on the head is put away: never a hat on a hat. */
+.pet svg:has(.hides) .p-tuft { display: none; }

@@ -1,0 +1,25 @@
+{
+  "name": "snow-pals",
+  "productName": "Snow Pals",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Snow on your Dock or taskbar, with a pet to keep you company.",
+  "author": "Snow Pals",
+  "license": "UNLICENSED",
+  "scripts": {
+    "art": "node scripts/art.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron dist/app",
+    "dist": "npm run build && electron-builder --publish never",
+    "lint": "eslint .",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.0.0",
+    "globals": "^16.0.0"
+  }
+}

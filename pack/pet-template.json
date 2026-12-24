@@ -1,0 +1,17 @@
+{
+  "name": "Blob",
+  "style": "crafted",
+  "material": "clay",
+  "idle": "breathe",
+  "colors": { "ink": "#22303c", "body": "#3fb8c9", "dark": "#2a8b9a" },
+  "shapes": [
+    { "type": "ellipse", "cx": 23, "cy": 56, "rx": 5.5, "ry": 3, "depth": 6, "z": 4, "color": "dark", "part": "feet", "mirror": true },
+    { "type": "ellipse", "cx": 11.5, "cy": 44, "rx": 3.8, "ry": 5.6, "z": 4, "blend": 2, "color": "body", "part": "armLeft", "mirror": true },
+    { "type": "ellipse", "cx": 32, "cy": 38, "rx": 21, "ry": 19, "depth": 17, "color": "body" },
+    { "type": "ellipse", "cx": 32, "cy": 48, "rx": 9, "ry": 6, "depth": 3, "z": 14, "color": "dark" }
+  ],
+  "eyes": { "kind": "cute", "color": "ink", "left": { "x": 24.5, "y": 36, "w": 6.6, "h": 8.8 }, "right": { "x": 39.5, "y": 36, "w": 6.6, "h": 8.8 } },
+  "mouth": { "x": 32, "y": 43.5, "w": 7, "kind": "smile" },
+  "tricks": [{ "label": "Hop", "line": "Hup!", "effect": "jump" }, { "label": "Spin", "line": "Wheee!", "effect": "spin" }],
+  "lines": { "hello": ["Hello!"], "happy": ["Lovely!"], "sad": ["Oh dear."], "waiting": ["Your turn."], "pat": ["Hehe."] }
+}
