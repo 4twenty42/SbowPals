@@ -5,6 +5,7 @@ import { setCustomPets } from './pet-custom.js';
 import { drawPictures } from './pet-render.js';
 import { installMotion } from './motion-policy.js';
 import { motion } from './places/tile-motion.js';
+import { createPetClock } from './pet-clock.js';
 import { snowNow } from './festive/snow.js';
 import { setFestive, setSeason } from './festive/season.js';
 import { dressForChristmas } from './pets.js';
@@ -25,6 +26,8 @@ mountPet(box);
 setPetMenu(() => { app?.menu(); return new Promise(() => {}); });
 
 const petNow = () => box.querySelector(':scope > .pet:not(.hidden)');
+const clock = createPetClock(petNow);
+clock.start();
 function quietPet() { const pet = petNow(); if (pet) { pet.removeAttribute('title'); pet.setAttribute('aria-label', 'Your pet'); } }
 
 let snowing = true, placed = null;
@@ -58,6 +61,7 @@ document.addEventListener('visibilitychange', speakNow);
 
 // ---- holding still ----
 function hold(still) {
+  if (still) clock.stop(); else clock.start();
   motion.hold(still);
   if (!still) return;
   setOver(false);
