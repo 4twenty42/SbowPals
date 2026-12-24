@@ -99,9 +99,11 @@ html.pet-held, html.pet-held body { user-select: none; -webkit-user-select: none
 .pet[data-state="thinking"] .oh { display: block; }
 .pet[data-state="thinking"] .p-tuft { animation: petSpin 1.6s cubic-bezier(.6,0,.4,1) infinite; }
 .pet .p-think { right: -10px; top: -14px; display: flex; gap: 3px; padding: 4px 6px; border-radius: 10px; background: var(--bg-elev); box-shadow: var(--shadow-pop); }
-.pet .p-think i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-soft); animation: petDot 1.2s ease-in-out infinite; }
-.pet .p-think i:nth-child(2) { animation-delay: .15s; }
-.pet .p-think i:nth-child(3) { animation-delay: .3s; }
+.pet .p-think i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-soft); }
+/* Only while the bubble shows: an unseen animation still costs a frame's work every frame. */
+.pet[data-state="thinking"] .p-think i { animation: petDot 1.2s ease-in-out infinite; }
+.pet[data-state="thinking"] .p-think i:nth-child(2) { animation-delay: .15s; }
+.pet[data-state="thinking"] .p-think i:nth-child(3) { animation-delay: .3s; }
 .pet[data-state="thinking"] .p-think { opacity: 1; }
 .pet[data-state="working"] .p-body { animation: petBusy .42s ease-in-out infinite; }
 .pet[data-state="working"] .p-open ellipse { transform: scaleY(.6); }
@@ -354,7 +356,8 @@ html.pals-pane .ember-welcome > .ember-hero { zoom: .5; }
 .pet .p-laptop, .pet .p-plaster { display: none; }
 .pet .p-laptop .lid { fill: var(--pet-laptop); stroke: var(--pet-tuft); stroke-width: .8; }
 .pet .p-laptop .base { fill: var(--pet-laptop-base); }
-.pet .p-laptop .logo { fill: var(--pet-b); animation: petScreen 1.6s ease-in-out infinite; }
+.pet .p-laptop .logo { fill: var(--pet-b); }
+.pet[data-state="working"] .p-laptop .logo { animation: petScreen 1.6s ease-in-out infinite; }
 .pet .p-hand { fill: var(--pet-arms); stroke: var(--pet-c); stroke-width: .5; transform-box: fill-box; transform-origin: center; }
 .pet[data-state="working"] .p-laptop { display: inline; }
 .pet[data-state="working"] .p-paper { opacity: 0; animation: none; }

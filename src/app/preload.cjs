@@ -2,13 +2,13 @@
 // (desk-snow.cjs) listens for; the rest are about which pet is worn and drawing one that was just made.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const SNOW = ['box', 'at', 'pet', 'slow', 'drop', 'rest'];
+const SNOW = ['box', 'at', 'pet', 'slow', 'drop', 'still'];
 const OURS = ['wear', 'say', 'draw'];
 contextBridge.exposeInMainWorld('pals', {
   ready: () => { ipcRenderer.send('desk-snow:ready'); ipcRenderer.send('pals:ready'); },
   over: (yes) => ipcRenderer.send('desk-snow:over', yes === true),
   menu: () => ipcRenderer.send('desk-snow:menu'),
-  resting: (yes) => ipcRenderer.send('desk-snow:resting', yes === true),
+  petAt: (rect) => ipcRenderer.send('desk-snow:petAt', rect),
   drawn: (result) => ipcRenderer.send('pals:drawn', result),
   said: (text) => ipcRenderer.send('pals:said', String(text)),
   listen: (fn) => {

@@ -51,7 +51,7 @@ const letLook = (looks) => { for (const l of looks) l.style[l.name] = l.own; };
 /** One watcher for a page. `after` is the minute; a test may shorten it. */
 export function createMotion({ after = REST_AFTER_MS } = {}) {
   const pieces = new Set(), offScreen = new WeakSet(), asleep = new WeakMap(), listeners = new Set();
-  let started = false, away = 0, touched = 0, resting = false, companionsHeld = false, timer = null, looker = null;
+  let started = false, away = 0, touched = 0, resting = false, idle = false, held = false, companionsHeld = false, timer = null, looker = null;
   let sight = null, moods = null;
 
   const self = {
@@ -61,6 +61,13 @@ export function createMotion({ after = REST_AFTER_MS } = {}) {
     /** Told when everything rests or starts again, so a companion's own timers can stop with it. */
     onRest(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get resting() { return resting; },
+    /** Rest and stay resting, whatever is touched, until let go. */
+    hold(on) {
+      if (held === on) return;
+      held = on;
+      if (on) { clearTimeout(timer); timer = null; } else { idle = false; touched = Date.now(); if (started && !document.hasFocus()) left(); }
+      apply();
+    },
     /** Change a piece for its redrawn copy: `put` does the swap, and the copy's movements go on from the old one's. */
     swap(old, fresh, put) {
       const was = asleep.get(old), kept = was ? was.kept : progress(old);
@@ -114,7 +121,9 @@ export function createMotion({ after = REST_AFTER_MS } = {}) {
   }
   const outermost = (node) => { for (let up = node; up; up = up.parentElement?.closest(PIECES)) node = up; return node; };
 
-  function rest(on) {
+  function rest(on) { idle = on; apply(); }
+  function apply() {
+    const on = idle || held;
     if (resting === on) return;
     resting = on;
     clearInterval(looker); looker = null;
@@ -131,13 +140,13 @@ export function createMotion({ after = REST_AFTER_MS } = {}) {
   }
   function check() {
     timer = null;
-    if (document.hidden) return;
+    if (document.hidden || held) return;
     if (inUse()) away = Date.now(); // the minute starts when it stops being used
     const left = self.after - (Date.now() - Math.max(away, touched));
     if (left > 0) timer = setTimeout(check, left); else rest(true);
   }
-  function left() { away = Date.now(); clearTimeout(timer); timer = setTimeout(check, self.after); }
-  function back() { touched = Date.now(); clearTimeout(timer); timer = null; rest(false); if (!document.hasFocus()) left(); }
+  function left() { if (held) return; away = Date.now(); clearTimeout(timer); timer = setTimeout(check, self.after); }
+  function back() { if (held) return; touched = Date.now(); clearTimeout(timer); timer = null; rest(false); if (!document.hasFocus()) left(); }
   function touch() { touched = Date.now(); if (resting) back(); }
 
   function start() {

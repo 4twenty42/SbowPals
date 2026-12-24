@@ -4,8 +4,9 @@
 // and menus work exactly as without it.
 import { motion } from '../places/tile-motion.js';
 import { festiveOn } from './season.js';
-import { createFlakes, createSnow } from './snow-sim.js';
-import { drawFlakes, drawFront, flakeSprites, readColours } from './snow-draw.js';
+import { createSnow } from './snow-sim.js';
+import { createFlakeLayer } from './flake-layer.js';
+import { drawFront, flakeSprites, readColours } from './snow-draw.js';
 
 // A press on one of these is theirs, never the snow's.
 const NOT_OURS = 'button, a, input, textarea, select, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="menu"], [role="dialog"], [role="option"], .pet, .pet-menu, .pop, .picker, .modal-back, #sidebar';
@@ -33,17 +34,19 @@ function start(main, box) {
   const html = document.documentElement, life = new AbortController();
   const desk = document.body.classList.contains('desk-snow');
   const on = (target, type, fn, options = {}) => target.addEventListener(type, fn, { signal: life.signal, passive: true, ...options });
-  const back = document.createElement('canvas'), front = document.createElement('canvas');
+  const back = document.createElement('div'), front = document.createElement('canvas');
   back.className = 'snow-back'; front.className = 'snow-front';
   for (const c of [back, front]) c.setAttribute('aria-hidden', 'true');
   main.prepend(back);
   document.body.appendChild(front);
   html.classList.add('snowy');
-  const bg = back.getContext('2d'), fg = front.getContext('2d');
+  const fg = front.getContext('2d');
 
-  let sim = null, sky = null, sprites = null, colours = null;
-  let at = { left: 0, top: 0, width: 0, height: 0 }, size = { w: 0, h: 0, dpr: 1 }, backSize = { w: 0, h: 0, dpr: 1, left: 0, top: 0 };
-  let shown = false, frame = 0, timer = 0, fading = 0, slow = false, paused = false, then = 0, sinceBack = 1, sinceWatch = 1, drawn = -1, moved = true, dirty = null;
+  let sim = null, sprites = null, colours = null;
+  // A flake that comes down on the box joins the snow there, up to a little over how it started.
+  const sky = createFlakeLayer(back, { most: desk ? 70 : 110, land: (x) => { const i = Math.round(x / 3); if (sim && sim.h[i] < sim.base[i] + 2) { sim.deposit(x, 3, 6); if (!timer && !frame) run(); } } });
+  let at = { left: 0, top: 0, width: 0, height: 0 }, size = { w: 0, h: 0, dpr: 1 };
+  let shown = false, frame = 0, timer = 0, fading = 0, slow = false, paused = false, then = 0, sinceWatch = 1, drawn = -1, moved = true, dirty = null;
   let pointer = null, last = null, lastDrawnLook = '';
   let finger = null, swallow = 0;
 
@@ -102,15 +105,13 @@ function start(main, box) {
       fg.setTransform(dpr, 0, 0, dpr, 0, 0);
       dirty = null; moved = true;
     }
-    const m = main.getBoundingClientRect(), bdpr = Math.min(1.5, devicePixelRatio || 1);
-    backSize.left = m.left; backSize.top = m.top;
-    const w = Math.round(m.width), h = Math.round(m.height);
-    if (backSize.w !== w || backSize.h !== h || backSize.dpr !== bdpr) {
-      Object.assign(backSize, { w, h, dpr: bdpr });
-      back.width = Math.round(w * bdpr); back.height = Math.round(h * bdpr);
-      bg.setTransform(bdpr, 0, 0, bdpr, 0, 0);
-      if (w && h) { if (sky) sky.resize(w, h); else sky = createFlakes({ width: w, height: h, phone: coarse() && innerWidth < 700, ...(desk ? { most: 70 } : {}) }); }
-    }
+  }
+  /** The flakes fall over all of the sky behind the page, and aim for the box. */
+  function snowFalls() {
+    if (still()) { sky.clear(); return; }
+    const m = main.getBoundingClientRect();
+    sky.fall(Math.round(m.width), Math.round(m.height));
+    sky.box(shown ? { left: at.left - m.left, top: at.top - m.top, width: at.width } : null);
   }
 
   /** Read the box afresh; lay new snow when it is new or has jumped from Home to a chat or back. */
@@ -153,20 +154,6 @@ function start(main, box) {
     dirty = { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1 - x0) + 1, h: Math.ceil(y1 - y0) + 1 };
     drawn = sim.version; moved = false;
   }
-  function paintBack(dt) {
-    if (!sky || !backSize.w) return;
-    const box2 = { left: at.left - backSize.left, top: at.top - backSize.top, width: at.width };
-    sky.step(dt, {
-      pointer: pointer && performance.now() - pointer.at < 90 ? { x: pointer.x - backSize.left, y: pointer.y - backSize.top, speed: pointer.speed } : null,
-      box: shown ? box2 : null,
-      // A flake that comes down on the box joins the snow there, up to a little over how it started.
-      land: (x) => { const i = Math.round(x / 3); if (sim && sim.h[i] < sim.base[i] + 2) sim.deposit(x, 3, 6); },
-    });
-    bg.clearRect(0, 0, backSize.w, backSize.h);
-    // Behind the words of a chat they are fainter, so reading stays easy.
-    drawFlakes(bg, sky, sprites, colours, place?.id === 'bottom-slot' ? { from: box2.left, to: box2.left + box2.width } : null);
-  }
-
   function events() {
     for (const event of sim.events.splice(0)) {
       if (event.kind === 'snowman' && event.height >= 3) doomed.push({ id: event.base, wait: KNOCK_AFTER });
@@ -199,7 +186,9 @@ function start(main, box) {
   /** Something is moving, so every frame counts. Only the desktop snow asks: it otherwise draws 30 times a second (15 on battery). */
   const lively = () => Boolean(sim && (sim.holding() || sim.splats.length || sim.bits.length || sim.version !== drawn || sim.balls.some((b) => b.state !== 'ground' || b.vx)));
   function next() {
-    if (desk && !lively()) timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(tick); }, slow ? 60 : 28);
+    // With nothing loose there is little to work out: the flakes move by themselves. A snowman's eyes still follow.
+    const idle = sim?.balls.some((b) => b.on) ? 33 : 100;
+    if (desk && !lively()) timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(tick); }, slow ? idle * 2 : idle);
     else frame = requestAnimationFrame(tick);
   }
   function tick(now) {
@@ -217,22 +206,22 @@ function start(main, box) {
     // A snowman turns its eyes to the pointer, which needs a redraw though nothing has moved.
     const looking = sim.balls.some((b) => b.on) && pointer ? `${Math.round(pointer.x / 12)},${Math.round(pointer.y / 12)}` : '';
     if (moved || sim.version !== drawn || looking !== lastDrawnLook) { lastDrawnLook = looking; paintFront(); }
-    sinceBack += dt;
-    if (sinceBack >= 1 / 31) { paintBack(Math.min(0.1, sinceBack)); sinceBack = 0; }
+    snowFalls();
     next();
   }
   function run() {
     if (!wanted()) return;
+    sky.play();
     if (timer) { if (!lively()) return; clearTimeout(timer); timer = 0; frame = requestAnimationFrame(tick); }
     else if (!frame) { then = 0; frame = requestAnimationFrame(tick); }
   }
-  function halt() { if (frame) cancelAnimationFrame(frame); clearTimeout(timer); frame = 0; timer = 0; }
+  function halt() { if (frame) cancelAnimationFrame(frame); clearTimeout(timer); frame = 0; timer = 0; sky.pause(); }
   /** The desktop, a minute untouched: the falling snow fades away rather than hanging in the air. */
   function fade(out) {
     clearTimeout(fading);
     back.style.transition = 'opacity .8s';
     back.style.opacity = out ? '0' : '';
-    if (out) fading = setTimeout(() => { halt(); bg.clearRect(0, 0, backSize.w, backSize.h); }, 900);
+    if (out) fading = setTimeout(() => { halt(); sky.clear(); }, 900);
   }
 
   function show(next) {
@@ -240,14 +229,14 @@ function start(main, box) {
     shown = next;
     front.style.display = next ? '' : 'none';
     // The flakes go with the box: another page has no frozen snow left behind it.
-    if (!next) { letGo(true); hover(false); bg.clearRect(0, 0, backSize.w, backSize.h); }
+    if (!next) { letGo(true); hover(false); sky.clear(); }
     moved = true;
   }
   /** Four times a second: is the box on show, and has it moved? All the redrawing the still snow needs. */
   function watch() {
     if (!festiveOn()) { uninstallSnow(); return; }
     if (document.hidden) return;
-    if (desk && (motion.resting || paused)) return;
+    if (desk && (motion.resting || paused) && shown) return; // snow that begins while all is held still is drawn once
     // A page that redraws itself may have taken a canvas with it.
     if (!back.isConnected) main.prepend(back);
     if (!front.isConnected) document.body.appendChild(front);
@@ -267,13 +256,24 @@ function start(main, box) {
       // Only the lying snow, as it was laid: no balls, nothing falling.
       if (sim.balls.length || sim.splats.length || sim.bits.length) { sim.balls.length = 0; sim.splats.length = 0; sim.bits.length = 0; moved = true; }
       sim.rest();
-      bg.clearRect(0, 0, backSize.w, backSize.h);
+      sky.clear();
     }
+    if (desk && motion.resting) dropLoose();
     if (moved || sim.version !== drawn) paintFront();
+  }
+  /** Held still, nothing may hang in the air: what flies or falls is gone, what lies stays. */
+  function dropLoose() {
+    if (!sim) return;
+    const lying = sim.balls.filter((b) => b.state === 'ground');
+    if (lying.length === sim.balls.length && !sim.splats.length && !sim.bits.length) return;
+    sim.balls.splice(0, sim.balls.length, ...lying);
+    sim.splats.length = 0; sim.bits.length = 0;
+    moved = true;
   }
   function theme() {
     colours = readColours();
     sprites = flakeSprites(colours, { rim: desk });
+    sky.look(sprites, Number(colours.flakeAlpha));
     moved = true;
     if (still()) { halt(); watch(); } else { refresh(); run(); }
   }
@@ -281,7 +281,7 @@ function start(main, box) {
   // ---- pointer and fingers ----
   const local = (x, y) => [x - at.left, y - at.top];
   const free = (target) => !(target instanceof Element && target.closest(NOT_OURS));
-  const active = () => shown && sim && !still() && !thin() && !document.hidden;
+  const active = () => shown && sim && !still() && !thin() && !document.hidden && !motion.resting;
   let hovering = false;
   function hover(next) {
     if (hovering === next) return;
@@ -444,7 +444,7 @@ function start(main, box) {
   }, { passive: false });
 
   // ---- keeping up ----
-  const watcher = setInterval(watch, WATCH_MS);
+  let watcher = setInterval(watch, WATCH_MS);
   const resized = new ResizeObserver(() => { moved = true; refresh(); run(); });
   resized.observe(box); resized.observe(main);
   const looks = new MutationObserver(theme);
@@ -454,12 +454,17 @@ function start(main, box) {
   on(document, 'visibilitychange', () => { if (document.hidden) { letGo(true); halt(); } else watch(); });
   motion.start();
   const rested = motion.onRest((resting) => {
-    if (resting) { letGo(true); if (desk) fade(true); else halt(); } else { if (desk) fade(false); watch(); }
+    // Resting, not even the watch runs.
+    if (resting) { letGo(true); clearInterval(watcher); if (desk) { fade(true); refresh(); } else halt(); return; }
+    watcher = setInterval(watch, WATCH_MS);
+    if (desk) fade(false);
+    watch();
   });
 
   front.style.display = 'none';
   theme();
   watch();
+  if (motion.resting) clearInterval(watcher);
 
   return {
     /** What the tests look at. */

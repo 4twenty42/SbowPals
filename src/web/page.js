@@ -5,6 +5,7 @@ import { setCustomPets } from './pet-custom.js';
 import { drawPictures } from './pet-render.js';
 import { installMotion } from './motion-policy.js';
 import { motion } from './places/tile-motion.js';
+import { createPetClock } from './pet-clock.js';
 import { snowNow } from './festive/snow.js';
 import { setFestive, setSeason } from './festive/season.js';
 import { dressForChristmas } from './pets.js';
@@ -18,12 +19,15 @@ setSeason(() => true);
 const hats = dressForChristmas();
 try { localStorage.setItem('pals.petLean', 'off'); } catch { /* nothing leans on a desktop anyway */ }
 installMotion();
+// The app knows better than this window when nobody is there, and says so: no minute of its own.
+motion.after = 2 ** 31 - 1;
 mountPet(box);
 // A double tap or the keyboard would open the pet's own menu: the app's menu opens instead.
 setPetMenu(() => { app?.menu(); return new Promise(() => {}); });
-motion.onRest((yes) => app?.resting(yes));
 
 const petNow = () => box.querySelector(':scope > .pet:not(.hidden)');
+const clock = createPetClock(petNow);
+clock.start();
 function quietPet() { const pet = petNow(); if (pet) { pet.removeAttribute('title'); pet.setAttribute('aria-label', 'Your pet'); } }
 
 let snowing = true, placed = null;
@@ -39,16 +43,36 @@ function wear({ who, made = [], snow }) {
 }
 
 // ---- words ----
-let waiting = 0;
+// Said when it can be seen: held still or hidden, the words wait.
+let waiting = null;
 function speak({ text, ms = 3200 }) {
-  clearInterval(waiting);
-  const now = () => {
-    if (document.hidden) return false;
-    say(text, ms);
-    app?.said(text);
-    return true;
-  };
-  if (!now()) waiting = setInterval(() => { if (now()) clearInterval(waiting); }, 500);
+  waiting = { text, ms };
+  speakNow();
+}
+function speakNow() {
+  if (!waiting || document.hidden || motion.resting) return;
+  const { text, ms } = waiting;
+  waiting = null;
+  say(text, ms);
+  app?.said(text);
+}
+motion.onRest((resting) => { if (!resting) speakNow(); });
+document.addEventListener('visibilitychange', speakNow);
+
+// ---- holding still ----
+let held = false;
+function hold(still) {
+  held = still;
+  if (still) clock.stop(); else clock.start();
+  motion.hold(still);
+  if (!still) return;
+  setOver(false);
+  sayPetAt();
+}
+/** Held still, the app watches the pointer for the pet: it has to know where the pet is. */
+function sayPetAt() {
+  const r = petNow()?.getBoundingClientRect();
+  app?.petAt(r && r.width ? { x: r.x, y: r.y, width: r.width, height: r.height } : null);
 }
 
 // ---- a pet that was just made ----
@@ -113,7 +137,9 @@ function place(p) {
   // Read before the new place is set, so a glide that is cut short carries on from where it had got to.
   const from = { left: `${box.offsetLeft}px`, width: `${box.offsetWidth}px` };
   box.style.left = `${p.x}px`; box.style.width = `${p.width}px`; box.style.top = `${p.top}px`;
-  if (!still.matches) box.animate([from, { left: box.style.left, width: box.style.width }], { duration: 250, easing: 'ease' });
+  // The Dock grew or shrank while everything is held still: the pet has moved with it.
+  const there = () => { if (held) sayPetAt(); };
+  if (still.matches) there(); else box.animate([from, { left: box.style.left, width: box.style.width }], { duration: 250, easing: 'ease' }).onfinish = there;
   box.style.borderTopLeftRadius = box.style.borderTopRightRadius = `${p.radius}px`;
   box.style.setProperty('--pet-right', `${p.petRight}px`);
   box.dataset.walls = p.walls ? '1' : '0';
@@ -133,7 +159,7 @@ app?.listen((name, value) => {
     if (!value) { gone(); document.dispatchEvent(new PointerEvent('pointerleave')); return; }
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: value.x, clientY: value.y, pointerType: 'mouse', bubbles: true }));
   } else if (name === 'slow') snowNow()?.slow(value);
-  else if (name === 'rest') snowNow()?.pause(value);
+  else if (name === 'still') hold(value);
   else if (name === 'drop') { window.dispatchEvent(new Event('blur')); at = null; setOver(false); }
   else if (name === 'wear') wear(value);
   else if (name === 'say') speak(value);

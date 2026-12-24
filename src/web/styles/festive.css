@@ -1,10 +1,12 @@
-/* The Christmas look (web/festive/): the two snow canvases, the hand over a snowball, and how Ember's hat moves.
+/* The Christmas look (web/festive/): the snow, the hand over a snowball, and how Ember's hat moves.
    Colours are the --snow-* and --xmas-* variables in tokens.css. The pet rules that stop movement (reduced, off, resting,
    hidden) are at the end of pet.css and cover the hat too. */
 
 /* Behind the page's words: over #main's own background and glow, under everything else in it. */
 #main:has(> .snow-back) { position: relative; isolation: isolate; }
-.snow-back { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.snow-back { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; overflow: hidden; }
+/* Each flake: one picture, moved along its whole path. */
+.snow-back > img { position: absolute; top: 0; left: 0; display: block; will-change: transform; }
 /* Over the page and the sidebar, under menus, pickers and dialogs. It never takes a press. */
 .snow-front { position: fixed; top: 0; left: 0; z-index: 55; pointer-events: none !important; }
 

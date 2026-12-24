@@ -655,12 +655,13 @@ export function createSnow({ width, random = Math.random, radius = 16, cap = 20,
  * The falling snow behind the page, in three depths. `step` moves the flakes and calls `land(x)` for one that has just
  * come down onto the box's top line.
  */
+export function newFlake(random, width, y) {
+  const roll = random(), depth = roll < 0.5 ? 0 : roll < 0.83 ? 1 : 2;
+  return { x: random() * width, y, depth, r: [1.1, 1.8, 2.8][depth] * (0.75 + random() * 0.5), v: [17, 29, 46][depth] * (0.8 + random() * 0.4), phase: random() * 6.28, sway: 6 + random() * 12, turn: random() * 6.28, crystal: depth === 2 && random() < 0.7, nx: 0, ny: 0 };
+}
 export function createFlakes({ width, height, random = Math.random, phone = false, most = 110 }) {
   const flakes = [];
-  const make = (y) => {
-    const roll = random(), depth = roll < 0.5 ? 0 : roll < 0.83 ? 1 : 2;
-    return { x: random() * sky.width, y, depth, r: [1.1, 1.8, 2.8][depth] * (0.75 + random() * 0.5), v: [17, 29, 46][depth] * (0.8 + random() * 0.4), phase: random() * 6.28, sway: 6 + random() * 12, turn: random() * 6.28, crystal: depth === 2 && random() < 0.7, nx: 0, ny: 0 };
-  };
+  const make = (y) => newFlake(random, sky.width, y);
   const sky = {
     width, height, flakes,
     resize(w, h) {
