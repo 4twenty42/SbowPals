@@ -50,11 +50,8 @@ function read() {
 
 // Where the Dock is, asked of the part of macOS that draws the windows. It is not a published call, so anything
 // unexpected gives null. Measured on a real MacBook: the same as the Dock's drawn ends, to the half point.
-let asks = true;
-try {
-  ObjC.bindFunction('SLSMainConnectionID', ['int', []]);
-  ObjC.bindFunction('SLSGetDockRectWithReason', ['int', ['int', 'void *', 'void *']]);
-} catch (e) { asks = false; }
+// If it should ever bring this helper down, the app starts it again with `plain`, and it is not asked.
+let asks = true, bound = false;
 const SIXTY_FOUR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 /** The first `n` numbers (doubles) in a piece of memory. */
 function numbers(data, n) {
@@ -70,6 +67,11 @@ function numbers(data, n) {
 function drawn() {
   if (!asks) return null;
   try {
+    if (!bound) {
+      ObjC.bindFunction('SLSMainConnectionID', ['int', []]);
+      ObjC.bindFunction('SLSGetDockRectWithReason', ['int', ['int', 'void *', 'void *']]);
+      bound = true;
+    }
     const rect = $.NSMutableData.dataWithLength(64), reason = $.NSMutableData.dataWithLength(64);
     if (Number($.SLSGetDockRectWithReason($.SLSMainConnectionID(), rect.mutableBytes, reason.mutableBytes)) !== 0) return null;
     const [x, , width] = numbers(rect, 4);
@@ -120,6 +122,7 @@ function run(argv) {
   // Ends when the app that started it has gone. If this cannot be asked, the app's own kill is relied on.
   const parentNow = () => { try { return $.getppid(); } catch (e) { return 0; } };
   const parent = parentNow();
+  if (argv[3] === 'plain') asks = false;
   let last = '', lastWindows = '', busyUntil = 0;
   const own = Number(argv[2]) || 0;
   let dockDue = 0, movedAt = 0;

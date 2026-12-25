@@ -189,6 +189,7 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
   // The Christmas look is switched off in the page: the window waits, unseen, to hear that it is on again. The tick is kept.
   let lookOff = false;
 
+  let plainDock = false; // the Dock helper is not to use the unpublished call
   const alive = () => Boolean(win && !win.isDestroyed());
   const tell = (name, value) => { if (alive() && listening) win.webContents.send(`desk-snow:${name}`, value); };
   const wanted = () => state().deskSnow === true && season(now());
@@ -214,18 +215,26 @@ function createDeskSnow({ electron, url, origin, state, saveState, ready = () =>
     let script;
     try { script = fs.readFileSync(path.join(__dirname, 'mac-dock.js'), 'utf8'); } catch (e) { log('snow: no Dock helper', e.message); return; }
     axTrusted = trust();
-    const mine = helper = spawnImpl('osascript', ['-l', 'JavaScript', '-e', script, axTrusted ? 'exact' : 'count', every, String(process.pid)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const mine = helper = spawnImpl('osascript', ['-l', 'JavaScript', '-e', script, axTrusted ? 'exact' : 'count', every, String(process.pid), ...(plainDock ? ['plain'] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
     const why = errorsOf(mine);
+    let spoke = false;
     lines(mine.stdout, (line) => {
       if (helper !== mine) return;
       let said;
       try { said = JSON.parse(line); } catch { return; }
       if (said.windows) { seats = said.windows.map(([x, y, width, height]) => ({ x, y, width, height })); weighWindows(); return; }
-      dock = said;
+      dock = said; spoke = true;
       measure(); weighWindows();
     });
-    // Without it the snow lies along the bottom; it is tried again with the ten-minute check.
-    const lost = (how) => { if (helper !== mine) return; helper = null; log(`snow: the Dock helper stopped (${how?.message || how}) ${why()}`); dock = null; measure(); };
+    // Without it the snow lies along the bottom; it is tried again with the ten-minute check. One that never got to say
+    // where the Dock is may have been brought down by the unpublished call: once more at once, and from then on without it.
+    const lost = (how) => {
+      if (helper !== mine) return;
+      helper = null;
+      log(`snow: the Dock helper stopped (${how?.message || how}) ${why()}`);
+      if (!spoke && !plainDock) { plainDock = true; watchDock(); return; }
+      dock = null; measure();
+    };
     mine.on('error', lost); mine.on('exit', lost);
   }
   /** Windows: nothing is shown until the helper says the window is at the back. Without it the snow could lie over work. */

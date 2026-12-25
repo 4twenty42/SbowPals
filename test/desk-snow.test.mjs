@@ -382,3 +382,17 @@ test('the Dock\'s own place is read out of memory, and anything odd is left to t
   assert.equal(ask([53, 1027, 1622, 90], 1000), null, 'macOS said no');
   assert.equal(ask([53, 1027, 1622, 90], 0, true), null, 'a macOS without it');
 });
+
+test('a Dock helper that dies before it has spoken is started once more, without the unpublished call', async (t) => {
+  const f = fake({ platform: 'darwin' });
+  t.after(() => f.snow.close());
+  f.snow.toggle(true);
+  f.ask('ready');
+  assert.notEqual(f.spawned[0].args.at(-1), 'plain');
+  f.spawned[0].emit('exit', null, 'SIGSEGV');
+  assert.equal(f.spawned.length, 2);
+  assert.equal(f.spawned[1].args.at(-1), 'plain');
+  f.spawned[1].stdout.write(`${JSON.stringify(DOCK)}\n`); await wait();
+  f.spawned[1].emit('exit', 1);
+  assert.equal(f.spawned.length, 2, 'one that had worked waits for the ten-minute check');
+});
