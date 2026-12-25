@@ -1,8 +1,9 @@
 // The Mac's Dock, for the desktop snow (desk-snow.cjs). Run as JavaScript for Automation: `osascript -l JavaScript -e
 // <this file> exact|count`. It prints one line of JSON about the Dock when something changes, looking every five seconds
 // (four times a second for a few seconds after a change), another about the windows, looked at every second or two, and ends when the app that started it has gone.
-// It only reads. `count` needs no permission: the Dock's own settings and the apps that are running. `exact` also reads
-// the size of the Dock's list of icons, which needs Accessibility; it is passed only when the app already has it.
+// It only reads. `count` needs no permission: the Dock's own settings, the apps that are running, and the Dock's place as
+// macOS itself keeps it. Should a macOS not answer that last one, `exact` reads the size of the Dock's list of icons,
+// which needs Accessibility; it is passed only when the app already has it.
 'use strict';
 ObjC.import('Cocoa');
 ObjC.import('ApplicationServices');
@@ -45,6 +46,35 @@ function read() {
     extra: recent.length + extra.size,
     others: listOf(d, 'persistent-others').length,
   };
+}
+
+// Where the Dock is, asked of the part of macOS that draws the windows. It is not a published call, so anything
+// unexpected gives null. Measured on a real MacBook: the same as the Dock's drawn ends, to the half point.
+let asks = true;
+try {
+  ObjC.bindFunction('SLSMainConnectionID', ['int', []]);
+  ObjC.bindFunction('SLSGetDockRectWithReason', ['int', ['int', 'void *', 'void *']]);
+} catch (e) { asks = false; }
+const SIXTY_FOUR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** The first `n` numbers (doubles) in a piece of memory. */
+function numbers(data, n) {
+  const bytes = [];
+  let held = 0, bits = 0;
+  for (const c of ObjC.unwrap(data.base64EncodedStringWithOptions(0)).replace(/=+$/, '')) {
+    held = (held << 6) | SIXTY_FOUR.indexOf(c); bits += 6;
+    if (bits >= 8) { bits -= 8; bytes.push(held >> bits); held &= (1 << bits) - 1; }
+  }
+  const view = new DataView(new Uint8Array(bytes).buffer);
+  return Array.from({ length: n }, (_, i) => view.getFloat64(i * 8, true));
+}
+function drawn() {
+  if (!asks) return null;
+  try {
+    const rect = $.NSMutableData.dataWithLength(64), reason = $.NSMutableData.dataWithLength(64);
+    if (Number($.SLSGetDockRectWithReason($.SLSMainConnectionID(), rect.mutableBytes, reason.mutableBytes)) !== 0) return null;
+    const [x, , width] = numbers(rect, 4);
+    return Number.isFinite(x) && width > 40 && width < 20000 ? { x, width } : null;
+  } catch (e) { asks = false; return null; }
 }
 
 // The list of icons in the Dock, asked through Accessibility. Anything unexpected gives null, and the width is estimated.
@@ -97,7 +127,7 @@ function run(argv) {
     // The Dock seldom changes and is the dearer thing to ask about, so it is read every few seconds; the windows each time.
     if (Date.now() >= dockDue || Date.now() < busyUntil) {
       let line = '';
-      try { line = JSON.stringify({ ...read(), exact: argv[0] === 'exact' ? exact() : null }); } catch (e) { line = '{"failed":true}'; }
+      try { line = JSON.stringify({ ...read(), exact: drawn() || (argv[0] === 'exact' ? exact() : null) }); } catch (e) { line = '{"failed":true}'; }
       if (line !== last) { last = line; say(line); busyUntil = Date.now() + 4000; }
       dockDue = Date.now() + 5000;
     }

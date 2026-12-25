@@ -28,19 +28,18 @@ const bottomOf = (r) => r.y + r.height;
 const gapOf = (d) => bottomOf(d.bounds) - bottomOf(d.workArea);
 
 /**
- * How wide the Dock is. Exact when Accessibility let it be read; otherwise counted from what it shows. When unsure the
- * figure is kept narrow: snow a little short of the ends looks natural, snow past them floats. The spacing figures
- * were measured on one Mac (24 icons, 2 separators, 64-point tiles: 1626 points), not yet on a Dock of another size.
- * `gap` is the height it keeps: a very full Dock shrinks its tiles.
+ * How wide the Dock is. Exact when macOS said where it is; otherwise counted from what it shows, and kept a little narrow:
+ * snow short of the ends looks natural, snow past them floats. The spacing was measured on one Mac: 23 icons and 2
+ * separators in 1622 points at 64 a tile, 90 high; 24 in 1626, 87 high. `gap` is the height the Dock keeps: a very full
+ * one shrinks its tiles, and with them its height.
  */
 function dockWidth(info, screenWidth, gap) {
-  const margin = 6;
-  if (info.exact && info.exact.width > 40 && info.exact.width <= screenWidth) return { x: Math.round(info.exact.x) - margin, width: Math.round(info.exact.width) + 2 * margin };
+  if (info.exact && info.exact.width > 40 && info.exact.width <= screenWidth) return { x: Math.round(info.exact.x), width: Math.round(info.exact.width) };
   const count = (n) => Math.max(0, Math.min(200, Math.round(Number(n) || 0)));
   const items = count(info.apps) + count(info.extra) + count(info.others) + 2; // Finder and the Bin
   const separators = 1 + (count(info.extra) ? 1 : 0);
-  let tile = Math.max(16, Math.min(Number(info.tilesize) || 64, gap - 16));
-  const wide = () => Math.round(items * tile * 1.01 + separators * tile * 0.45 + tile * 0.24);
+  let tile = Math.max(16, Math.min(Number(info.tilesize) || 64, gap * 64 / 90));
+  const wide = () => Math.round(items * tile * 1.045 + separators * tile * 0.45 + tile * 0.24);
   while (wide() > screenWidth - 16 && tile > 16) tile -= 1;
   return { x: null, width: Math.min(wide(), screenWidth - 16) };
 }

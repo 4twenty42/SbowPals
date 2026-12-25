@@ -1,6 +1,7 @@
 // The snow's window (src/app/desk-snow.cjs). Made-up windows, screens, Dock and helpers: how it sits on a real
 // Dock or taskbar, under real windows, and what it costs need a real Mac and PC.
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,7 +34,7 @@ test('on a Mac the snow lies on the Dock, as wide as the Dock', () => {
   const at = layout({ platform: 'darwin', displays: [screenOf()], primary: screenOf(), dock: { ...DOCK, exact: { x: 330, width: 780 } } });
   assert.equal(at.onDock, true);
   assert.deepEqual(at.window, { x: 0, y: 25, width: 1440, height: 875 });
-  assert.deepEqual([at.box.x, at.box.width, at.box.top, at.box.walls], [324, 792, 800, false]);
+  assert.deepEqual([at.box.x, at.box.width, at.box.top, at.box.walls], [330, 780, 800, false]);
   const counted = layout({ platform: 'darwin', displays: [screenOf()], primary: screenOf(), dock: DOCK });
   assert.equal(counted.box.x, Math.round((1440 - counted.box.width) / 2));
   assert.ok(counted.box.width > 400 && counted.box.width < 1440);
@@ -72,9 +73,11 @@ test('on Windows the window is never the size of the whole screen, which would c
 });
 
 test('the estimate keeps to the screen and a full Dock has smaller tiles', () => {
-  // Measured on a real MacBook: 18 kept apps, 3 recent, a folder, Finder and the Bin; 1626 points wide.
-  const real = dockWidth({ ...DOCK, tilesize: 64, apps: 18, extra: 3, others: 1 }, 1728, 87).width;
-  assert.ok(real <= 1626 && real > 1610, `${real}: never past the ends, and close to them`);
+  // Measured on a real MacBook on two evenings. The second Dock was fuller, so macOS had drawn it smaller.
+  for (const [apps, gap, wide] of [[17, 90, 1622], [18, 87, 1626]]) {
+    const real = dockWidth({ ...DOCK, tilesize: 64, apps, extra: 3, others: 1 }, 1728, gap).width;
+    assert.ok(real <= wide && real > wide - 16, `${real}: never past the ends of ${wide}, and close to them`);
+  }
   const some = dockWidth(DOCK, 1440, 70).width;
   assert.ok(dockWidth({ ...DOCK, apps: 12 }, 1440, 70).width > some);
   assert.ok(dockWidth({ ...DOCK, apps: 90, tilesize: 64 }, 1440, 80).width <= 1424);
@@ -360,4 +363,22 @@ test('held still the page hears nothing of the pointer, and only the pet takes t
   Object.assign(f.cursor, { x: 10, y: 30 });
   await wait(600);
   assert.equal(f.snow.state, 'moving');
+});
+
+test('the Dock\'s own place is read out of memory, and anything odd is left to the estimate', () => {
+  const ask = (rect, answer = 0, missing = false) => vm.runInNewContext(`${read('src/app/mac-dock.js')}\ndrawn()`, {
+    ObjC: { import() {}, bindFunction() { if (missing) throw new Error('not here'); }, unwrap: (v) => v },
+    $: {
+      NSFileHandle: { fileHandleWithStandardOutput: {} },
+      NSMutableData: { dataWithLength: (n) => { const b = Buffer.alloc(n); return { mutableBytes: b, base64EncodedStringWithOptions: () => b.toString('base64') }; } },
+      SLSMainConnectionID: () => 7,
+      SLSGetDockRectWithReason: (_id, to) => { rect.forEach((v, i) => to.writeDoubleLE(v, i * 8)); return answer; },
+    },
+  });
+  assert.deepEqual({ ...ask([53, 1027, 1622.5, 90]) }, { x: 53, width: 1622.5 });
+  assert.deepEqual({ ...ask([-1200, 0, 640, 80]) }, { x: -1200, width: 640 }, 'a screen to the left');
+  assert.equal(ask([0, 0, 0, 0]), null);
+  assert.equal(ask([NaN, 0, 600, 80]), null);
+  assert.equal(ask([53, 1027, 1622, 90], 1000), null, 'macOS said no');
+  assert.equal(ask([53, 1027, 1622, 90], 0, true), null, 'a macOS without it');
 });
