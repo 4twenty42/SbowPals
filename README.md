@@ -1,3 +1,5 @@
+<img src="art/icons/256.png" width="128" alt="The Snow Pals snowman">
+
 # Snow Pals
 
 Snow along your Dock or taskbar, with a pet to keep you company. It sits behind your windows.
@@ -49,8 +51,20 @@ tab, or push a tag such as `v1.0.0`. Ordinary pushes and pull requests only run 
 | --- | --- |
 | `src/app/` | The app: its menu, its windows, the saved choices |
 | `src/web/` | What is drawn: the pets, the hats and the snow |
-| `art/`, `pack/` | Pictures, and what goes in the "make your own pet" zip |
+| `art/` | The logo in every size (`art/icons`), the tray and menu pictures, the zip's examples |
+| `pack/` | The words and template in the "make your own pet" zip |
 | `build/`, `scripts/` | The installer's extras and the build scripts |
 | `test/` | The tests |
+
+## Changing the artwork
+
+Every pet, and the logo, is drawn from plain data, so there are no separate design files. The shapes and colours are in
+`src/web/craft-pets.js`, `src/web/pet-art.js`, and `src/web/pets.js` (the snowman, who is also the logo). After a change:
+
+```
+npm install --no-save playwright && npx playwright install chromium
+npm run pets     # the clay, fur, knitted and glass pets; `npm run pets -- tuft` for one
+npm run art      # the snowman, the logo, the tray and menu pictures, and the zip's examples
+```
 
 The Geist font is under the SIL Open Font License (`src/web/fonts/OFL.txt`).
