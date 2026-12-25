@@ -9,6 +9,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "art": "node scripts/art.mjs",
+    "pets": "node scripts/pet-pictures.mjs",
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron dist/app",
     "dist": "npm run build && electron-builder --publish never",
