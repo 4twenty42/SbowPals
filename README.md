@@ -7,9 +7,9 @@
 <p align="center">Snow along your Dock or taskbar, with a pet to keep you company.<br>Free for Mac and Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/4twenty42/SbowPals/releases/latest/download/Snow.Pals.dmg"><b>Download for Mac</b></a>
+  <a href="https://github.com/4twenty42/SnowPals/releases/latest/download/Snow.Pals.dmg"><b>Download for Mac</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/4twenty42/SbowPals/releases/latest/download/Snow.Pals.Setup.exe"><b>Download for Windows</b></a>
+  <a href="https://github.com/4twenty42/SnowPals/releases/latest/download/Snow.Pals.Setup.exe"><b>Download for Windows</b></a>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@ https://github.com/user-attachments/assets/63e5943d-ec71-4458-ba08-22ca23641749
 
 ## Install
 
-Both downloads are on the [newest release](https://github.com/4twenty42/SbowPals/releases/latest).
+Both downloads are on the [newest release](https://github.com/4twenty42/SnowPals/releases/latest).
 
 **Windows:** double-click `Snow Pals Setup.exe`. It installs for you only, asks no administrator questions, and opens.
 If you see "Windows protected your PC", press **More info**, then **Run anyway**.
