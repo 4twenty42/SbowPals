@@ -13,9 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/preview.webp" width="800" alt="Snow settles on the Dock, a pet throws a snowball at a snowman, and many pets stand in the snow"></a>
-  <br>
-  <a href="docs/demo.mp4">Watch the one minute video, with sound</a>
+  <img src="docs/preview.webp" width="800" alt="Snow settles on the Dock, a pet throws a snowball at a snowman, and many pets stand in the snow">
 </p>
 
 ## What it does
@@ -26,6 +24,10 @@
 - **It is private.** It never uses the internet, and has no account, no updater and no tracking.
 
 <p align="center"><img src="art/pack/all-pets.png" width="640" alt="All the pets in their Christmas hats"></p>
+
+## Watch the one minute video
+
+https://github.com/user-attachments/assets/63e5943d-ec71-4458-ba08-22ca23641749
 
 ## Install
 
