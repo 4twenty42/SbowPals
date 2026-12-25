@@ -6,7 +6,7 @@
   "type": "module",
   "description": "Snow on your Dock or taskbar, with a pet to keep you company.",
   "author": "Snow Pals",
-  "license": "UNLICENSED",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "art": "node scripts/art.mjs",
     "pets": "node scripts/pet-pictures.mjs",

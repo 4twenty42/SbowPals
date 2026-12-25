@@ -50,7 +50,7 @@ test('nothing private and nothing from elsewhere is in the repository or the app
   const skip = new Set(['node_modules', 'dist', '.git', 'package-lock.json', 'OFL.txt']);
   const mine = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((f) => !skip.has(f.name))
     .flatMap((f) => (f.isDirectory() ? mine(path.join(dir, f.name)) : [path.join(dir, f.name)]));
-  const source = mine(ROOT).filter((f) => !/\.(png|webp|woff2)$/.test(f));
+  const source = mine(ROOT).filter((f) => !/\.(png|webp|woff2|mp4)$/.test(f));
   assert.ok(source.length > 40, 'the whole repository was looked at');
   for (const file of [...source, ...words.filter((f) => !f.endsWith('OFL.txt'))]) {
     const text = fs.readFileSync(file, 'utf8').replace(/trayTemplate@2x\.png/g, '');
