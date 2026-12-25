@@ -1,14 +1,35 @@
-<img src="art/icons/256.png" width="128" alt="The Snow Pals snowman">
+<p align="center">
+  <img src="art/icons/256.png" width="128" alt="The Snow Pals snowman">
+</p>
 
-# Snow Pals
+<h1 align="center">Snow Pals</h1>
 
-Snow along your Dock or taskbar, with a pet to keep you company. It sits behind your windows.
+<p align="center">Snow along your Dock or taskbar, with a pet to keep you company.<br>Free for Mac and Windows.</p>
 
-It never uses the internet, has no account, no updater and no tracking.
+<p align="center">
+  <a href="https://github.com/4twenty42/SbowPals/releases/latest/download/Snow.Pals.dmg"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/4twenty42/SbowPals/releases/latest/download/Snow.Pals.Setup.exe"><b>Download for Windows</b></a>
+</p>
+
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/preview.webp" width="800" alt="Snow settles on the Dock, a pet throws a snowball at a snowman, and many pets stand in the snow"></a>
+  <br>
+  <a href="docs/demo.mp4">Watch the one minute video, with sound</a>
+</p>
+
+## What it does
+
+- **Snow you can play with.** Push it and it rolls into a ball. Stack three for a snowman. Throw one at your pet, and it may throw one back.
+- **23 pets**, all in Christmas hats, or make your own with an AI.
+- **It keeps out of the way.** It sits behind your windows, and stands still while they cover the desktop.
+- **It is private.** It never uses the internet, and has no account, no updater and no tracking.
+
+<p align="center"><img src="art/pack/all-pets.png" width="640" alt="All the pets in their Christmas hats"></p>
 
 ## Install
 
-Both downloads are on the newest release.
+Both downloads are on the [newest release](https://github.com/4twenty42/SbowPals/releases/latest).
 
 **Windows:** double-click `Snow Pals Setup.exe`. It installs for you only, asks no administrator questions, and opens.
 If you see "Windows protected your PC", press **More info**, then **Run anyway**.
@@ -67,4 +88,9 @@ npm run pets     # the clay, fur, knitted and glass pets; `npm run pets -- tuft`
 npm run art      # the snowman, the logo, the tray and menu pictures, and the zip's examples
 ```
 
-The Geist font is under the SIL Open Font License (`src/web/fonts/OFL.txt`).
+## Licence and credits
+
+Snow Pals is free to use, share and change, but **not commercially**: the [PolyForm Noncommercial License 1.0.0](LICENSE)
+has the exact words. Pass the licence on with any copy.
+
+The typeface, Electron and other people's work are in [CREDITS.md](CREDITS.md).
